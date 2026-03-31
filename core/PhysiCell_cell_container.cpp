@@ -292,13 +292,17 @@ void Cell_Container::update_all_cells_intracellular( void )
 	for( int i=0; i < (*all_cells).size(); i++ )
 	{
 		if( (*all_cells)[i]->is_out_of_domain == false ) {
-			if( (*all_cells)[i]->phenotype.intracellular != NULL  && (*all_cells)[i]->phenotype.intracellular->need_update())
+			
+			for (auto * intracellular: (*all_cells)[i]->phenotype.intracellulars) 
 			{
-				ready_to_update_intracellular[i] = true;
-				anything_to_update = true; // Set to true if any cell needs an update
-				if ((*all_cells)[i]->functions.pre_update_intracellular != NULL)
+				if (intracellular->need_update()) 
 				{
-					(*all_cells)[i]->functions.pre_update_intracellular((*all_cells)[i], (*all_cells)[i]->phenotype, diffusion_dt);
+					ready_to_update_intracellular[i] = true;
+					anything_to_update = true; // Set to true if any cell needs an update
+					if (intracellular->pre_update_intracellular != NULL)
+					{
+						intracellular->pre_update_intracellular((*all_cells)[i], (*all_cells)[i]->phenotype, intracellular, diffusion_dt);
+					}
 				}
 			}
 		}
