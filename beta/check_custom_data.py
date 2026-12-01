@@ -104,13 +104,14 @@ def check_file(xml_file):
         print(f"{xml_file}: no <cell_definition> elements found")
         return 0
 
-    note = f"; parent_type used by: {', '.join(parent_type_defs)}" if parent_type_defs else ""
+    note = (f"parent_type used by: {', '.join(parent_type_defs)}" if parent_type_defs
+            else "does not use parent_type")
     if not mismatches:
         print(f"{xml_file}: OK ({len(cell_defs)} cell definitions, "
-              f"{len(ref_names)} custom_data variables: {', '.join(sorted(ref_names)) or 'none'}{note})")
+              f"{len(ref_names)} custom_data variables: {', '.join(sorted(ref_names)) or 'none'}; {note})")
         return 0
 
-    print(f"{xml_file}: MISMATCH - every <cell_definition> must define the same <custom_data> variables.")
+    print(f"{xml_file}: MISMATCH ({note}) - every <cell_definition> must define the same <custom_data> variables.")
     print_mismatches(ref_name, mismatches, inherited=bool(parent_type_defs))
     return 1
 
