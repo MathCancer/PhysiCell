@@ -95,7 +95,7 @@ bool read_PhysiCell_config_file( std::string filename )
 	
 	if( result.status != pugi::xml_parse_status::status_ok )
 	{
-		std::cout << "Error loading " << filename << "!" << std::endl; 
+		std::cout << "Error loading " << filename << ": " << result.description() << " (offset " << result.offset << ")" << std::endl;
 		return false;
 	}
 	

@@ -86,7 +86,8 @@
 #include <signal.h>  // for segfault
 
 #include <algorithm>
-#include <iterator> 
+#include <iterator>
+#include <set>
 
 namespace PhysiCell{
 
@@ -140,8 +141,11 @@ Cell_Definition::Cell_Definition()
 	// set up the default parameters 
 		// the default Cell_Parameters constructor should take care of this
 		
-	type = 0; 
-	name = "unnamed"; 
+	type = 0;
+	name = "unnamed";
+
+	parent_name = "";
+	parent_type_specified = false;
 
 	is_movable = true;
 
@@ -190,18 +194,20 @@ Cell_Definition::Cell_Definition( Cell_Definition& cd )
 	// set up the default parameters 
 		// the default Cell_Parameters constructor should take care of this
 		
-	type = cd.type; 
-	name = cd.name; 
-	 
+	type = cd.type;
+	name = cd.name;
+	parent_name = cd.parent_name;
+	parent_type_specified = cd.parent_type_specified;
+
 	parameters = cd.parameters;
-	custom_data = cd.custom_data; 
-	functions = cd.functions; 
-	phenotype = cd.phenotype; 
-	
-	// this is the whole reason we need ot make a copy constructor 
-	parameters.pReference_live_phenotype = &phenotype; 
-	
-	cell_definitions_by_index.push_back( this ); 
+	custom_data = cd.custom_data;
+	functions = cd.functions;
+	phenotype = cd.phenotype;
+
+	// this is the whole reason we need ot make a copy constructor
+	parameters.pReference_live_phenotype = &phenotype;
+
+	cell_definitions_by_index.push_back( this );
 	
 	return; 
 }
@@ -214,18 +220,20 @@ Cell_Definition& Cell_Definition::operator=( const Cell_Definition& cd )
 	// set up the default parameters 
 		// the default Cell_Parameters constructor should take care of this
 		
-	type = cd.type; 
-	name = cd.name; 
-	 
+	type = cd.type;
+	name = cd.name;
+	parent_name = cd.parent_name;
+	parent_type_specified = cd.parent_type_specified;
+
 	parameters = cd.parameters;
-	custom_data = cd.custom_data; 
-	functions = cd.functions; 
-	phenotype = cd.phenotype; 
-	
-	// this is the whole reason we need ot make a copy constructor 
-	parameters.pReference_live_phenotype = &phenotype; 
-	
-	// commented out on March 10, 2020 
+	custom_data = cd.custom_data;
+	functions = cd.functions;
+	phenotype = cd.phenotype;
+
+	// this is the whole reason we need ot make a copy constructor
+	parameters.pReference_live_phenotype = &phenotype;
+
+	// commented out on March 10, 2020
 	// cell_definitions_by_index.push_back( this ); 
 	
 	return *this; 
@@ -1829,7 +1837,14 @@ void display_cell_definitions( std::ostream& os )
 	for( int n=0; n < cell_definitions_by_index.size() ; n++ )
 	{
 		Cell_Definition* pCD = cell_definitions_by_index[n]; 
-		os << n << " :: type:" << pCD->type << " name: " << pCD->name << std::endl; 
+		os << n << " :: type:" << pCD->type << " name: " << pCD->name << std::endl;
+		if( pCD->parent_name.empty() )
+		{ os << "\t inherits from: none" << std::endl; }
+		else
+		{
+			os << "\t inherits from: " << pCD->parent_name
+			   << ( pCD->parent_type_specified ? " (parent_type)" : " (implicit default)" ) << std::endl;
+		}
 
 		// summarize cycle model 
 		if( pCD->phenotype.cycle.pCycle_Model != NULL )
@@ -1975,11 +1990,28 @@ void display_cell_definitions( std::ostream& os )
 		{
 			os << "\t\t" << pCCD->vector_variables[k] << std::endl; 
 		}
-		os << "\t\t\tNOTE: custom vector data will eventually be merged with custom data" << std::endl; 
-			
+		os << "\t\t\tNOTE: custom vector data will eventually be merged with custom data" << std::endl;
+
 	}
-	
-	return; 
+
+	// Every cell definition must end up with the same custom_data variables, or the .mat output
+	// and the custom signals/behaviors get misaligned. Without "parent_type", require every
+	// <custom_data> block in the XML to list the same names. With "parent_type", a block may
+	// leave out variables it inherits, so compare the variables after inheritance instead.
+	bool uses_parent_type = false;
+	for( pugi::xml_node cd_node = physicell_config_root.child( "cell_definitions" ).child( "cell_definition" ) ;
+		 cd_node ; cd_node = cd_node.next_sibling( "cell_definition" ) )
+	{
+		if( cd_node.attribute( "parent_type" ) )
+		{ uses_parent_type = true; break; }
+	}
+	bool custom_data_valid = uses_parent_type ?
+		validate_inherited_custom_data_variable_names() :
+		validate_custom_data_variable_names( physicell_config_root );
+	if( !custom_data_valid )
+	{ exit(-1); }
+
+	return;
 }
 
 Cell_Definition* find_cell_definition( std::string search_string )
@@ -2104,8 +2136,12 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 		
 		// but recover the name and ID (type)
 		pCD->name = cd_node.attribute("name").value();
-		pCD->type = cd_node.attribute("ID").as_int(); 
-	} 
+		pCD->type = cd_node.attribute("ID").as_int();
+	}
+
+	// record the inheritance (set after the copy above, which would carry over the parent's own values)
+	pCD->parent_name = ( pParent != NULL ) ? pParent->name : "";
+	pCD->parent_type_specified = ( pParent != NULL && !use_default_as_parent_without_specifying );
 
 	/* bugfix on April 24, 2022 */ 
 	// If we copied from cell_defaults and also wrote 
@@ -3310,9 +3346,95 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 	return pCD;
 }
 
+static std::set<std::string> get_custom_data_variable_names( pugi::xml_node cd_node )
+{
+	std::set<std::string> names;
+	pugi::xml_node node = cd_node.child( "custom_data" ).first_child();
+	while( node )
+	{
+		if( node.type() == pugi::node_element )
+		{ names.insert( xml_get_my_name( node ) ); }
+		node = node.next_sibling();
+	}
+	return names;
+}
+
+// Compare each (cell definition name, custom_data variable names) entry against the first,
+// print any mismatches, and return true if they all match.
+static bool report_custom_data_mismatches(
+	const std::vector< std::pair< std::string, std::set<std::string> > >& defs,
+	const std::string& what_is_compared )
+{
+	if( defs.empty() )
+	{ return true; }
+
+	const std::string& reference_name = defs[0].first;
+	const std::set<std::string>& reference_names = defs[0].second;
+
+	bool valid = true;
+	for( int n = 1 ; n < defs.size() ; n++ )
+	{
+		const std::set<std::string>& names = defs[n].second;
+		if( names == reference_names )
+		{ continue; }
+
+		if( valid )
+		{
+			std::cout << std::endl << "ERROR: Every <cell_definition> must define the same <custom_data> variables." << std::endl
+					  << "       Comparing " << what_is_compared << " against the first cell definition (\"" << reference_name << "\"):" << std::endl;
+		}
+		valid = false;
+
+		std::cout << "  cell definition \"" << defs[n].first << "\":" << std::endl;
+		for( const std::string& name : reference_names )
+		{
+			if( names.count( name ) == 0 )
+			{ std::cout << "    missing: " << name << std::endl; }
+		}
+		for( const std::string& name : names )
+		{
+			if( reference_names.count( name ) == 0 )
+			{ std::cout << "    extra:   " << name << std::endl; }
+		}
+	}
+
+	if( !valid )
+	{
+		std::cout << "  Add the missing variables (with any value) to each <custom_data> block." << std::endl << std::endl;
+	}
+	return valid;
+}
+
+bool validate_custom_data_variable_names( pugi::xml_node root )
+{
+	std::vector< std::pair< std::string, std::set<std::string> > > defs;
+	for( pugi::xml_node cd_node = root.child( "cell_definitions" ).child( "cell_definition" ) ; cd_node ;
+		 cd_node = cd_node.next_sibling( "cell_definition" ) )
+	{
+		defs.push_back( std::make_pair( std::string( cd_node.attribute( "name" ).value() ), get_custom_data_variable_names( cd_node ) ) );
+	}
+	return report_custom_data_mismatches( defs, "the variables listed in the XML" );
+}
+
+bool validate_inherited_custom_data_variable_names( void )
+{
+	std::vector< std::pair< std::string, std::set<std::string> > > defs;
+	for( int n = 0 ; n < cell_definitions_by_index.size() ; n++ )
+	{
+		Cell_Definition* pCD = cell_definitions_by_index[n];
+		std::set<std::string> names;
+		for( int k = 0 ; k < pCD->custom_data.variables.size() ; k++ )
+		{ names.insert( pCD->custom_data.variables[k].name ); }
+		for( int k = 0 ; k < pCD->custom_data.vector_variables.size() ; k++ )
+		{ names.insert( pCD->custom_data.vector_variables[k].name ); }
+		defs.push_back( std::make_pair( pCD->name, names ) );
+	}
+	return report_custom_data_mismatches( defs, "the variables after parent_type inheritance" );
+}
+
 void initialize_cell_definitions_from_pugixml( pugi::xml_node root )
 {
-	pugi::xml_node node_options; 
+	pugi::xml_node node_options;
 	
 	node_options = xml_find_node( root , "options" ); 
 	if( node_options )
