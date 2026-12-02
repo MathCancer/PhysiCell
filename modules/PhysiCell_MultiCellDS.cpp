@@ -818,7 +818,9 @@ void add_PhysiCell_cells_to_open_xml_pugi_v2( pugi::xml_document& xml_dom, std::
  /* state variables to save */ 
 // state
 		// name = "velocity"; 
-		std::fwrite( pCell->velocity.data() , sizeof(double) , 3 , fp ); 
+		// Cell::update_position() zeroes velocity after each position update, so at save time
+		// the most recently computed velocity lives in previous_velocity.
+		std::fwrite( pCell->get_previous_velocity().data() , sizeof(double) , 3 , fp );
 		// name = "pressure"; 
 		std::fwrite( &( pCell->state.simple_pressure ) , sizeof(double) , 1 , fp ); 
 		// name = "number_of_nuclei"; 
@@ -1610,12 +1612,10 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         fread(velocity, sizeof(double), 3, fp);
         if (debug_print)
         { std::cout << "velocity= " << velocity[0]<<", "<<velocity[1]<<", " << velocity[2]  << std::endl; }
+        // the saved velocity is previous_velocity (see add_PhysiCell_cells_to_open_xml_pugi_v2),
+        // so restore it there; velocity itself is the force accumulator and starts at zero
         if (create_cells)
-        {
-            pCell->velocity[0] = velocity[0];
-            pCell->velocity[1] = velocity[1];
-            pCell->velocity[2] = velocity[2];
-        }
+        { pCell->set_previous_velocity( velocity[0], velocity[1], velocity[2] ); }
         
         fread(&dTemp, sizeof(double), 1, fp);
         if (debug_print)
