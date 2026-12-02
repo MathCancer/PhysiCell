@@ -1773,23 +1773,23 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
             { pCell->phenotype.mechanics.cell_adhesion_affinities[idx] = dTemp; }
         }
 
-        // continuation of mechanics params
+        // continuation of mechanics params, in the order the writer saves them
         fread(params, sizeof(double), 5, fp);
         if (debug_print)
         {
-            std::cout << "pCell->phenotype.mechanics.attachment_elastic_constant = " << params[0] << std::endl;
-            std::cout << "pCell->phenotype.mechanics.attachment_rate = " << params[1] << std::endl;
-            std::cout << "pCell->phenotype.mechanics.detachment_rate = " << params[2] << std::endl;
-            std::cout << "pCell->phenotype.relative_maximum_adhesion_distance = " << params[3] << std::endl;
-            std::cout << "pCell->phenotype.mechanics.maximum_number_of_attachments = " << (int)params[4] << std::endl;
+            std::cout << "pCell->phenotype.mechanics.relative_maximum_adhesion_distance = " << params[0] << std::endl;
+            std::cout << "pCell->phenotype.mechanics.maximum_number_of_attachments = " << (int)params[1] << std::endl;
+            std::cout << "pCell->phenotype.mechanics.attachment_elastic_constant = " << params[2] << std::endl;
+            std::cout << "pCell->phenotype.mechanics.attachment_rate = " << params[3] << std::endl;
+            std::cout << "pCell->phenotype.mechanics.detachment_rate = " << params[4] << std::endl;
         }
         if (create_cells)
         {
-            pCell->phenotype.mechanics.attachment_elastic_constant = params[0];
-            pCell->phenotype.mechanics.attachment_rate = params[1];
-            pCell->phenotype.mechanics.detachment_rate = params[2];
-            pCell->phenotype.mechanics.relative_maximum_adhesion_distance = params[3];
-            pCell->phenotype.mechanics.maximum_number_of_attachments = (int)params[4];
+            pCell->phenotype.mechanics.relative_maximum_adhesion_distance = params[0];
+            pCell->phenotype.mechanics.maximum_number_of_attachments = (int)params[1];
+            pCell->phenotype.mechanics.attachment_elastic_constant = params[2];
+            pCell->phenotype.mechanics.attachment_rate = params[3];
+            pCell->phenotype.mechanics.detachment_rate = params[4];
         }
 
         
