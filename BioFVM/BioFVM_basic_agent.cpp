@@ -61,6 +61,12 @@ void reset_max_basic_agent_ID( void )
 	max_basic_agent_ID = 0;
 }
 
+void raise_max_basic_agent_ID( int minimum_next_ID )
+{
+	if( max_basic_agent_ID < minimum_next_ID )
+	{ max_basic_agent_ID = minimum_next_ID; }
+}
+
 Basic_Agent::Basic_Agent()
 {
 	//give the agent a unique ID  

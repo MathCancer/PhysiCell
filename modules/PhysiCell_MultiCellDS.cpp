@@ -1496,6 +1496,7 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
     Cell_Definition* pCD; 
     Cell* pCell;
     std::vector<std::pair<Cell*, int>> cell_attackID;
+    int max_cell_ID = -1;
 
     // Read each cell
     std::cout << "reading cell data..." << std::endl;
@@ -1506,6 +1507,8 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         
         fread(&dTemp, sizeof(double), 1, fp);
         cell_ID = (int)dTemp;
+        if (cell_ID > max_cell_ID)
+        { max_cell_ID = cell_ID; }
         if (debug_print)
         { std::cout << "ID= " << cell_ID << std::endl; }
         
@@ -2187,6 +2190,12 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
     
     if (create_cells)
     {
+        // each create_cell() above took the next agent ID before we overwrote it with
+        // the saved one, so the counter only advanced by number_of_data_entries. Saved IDs
+        // can be larger (cells died before the save), so move the counter past them
+        // or new cells (e.g., daughters) would reuse IDs that resumed cells hold.
+        raise_max_basic_agent_ID( max_cell_ID + 1 );
+
         if (debug_print)
         { std::cout << "----  resolve cell_interactions.pAttackTarget (if any) ----" << std::endl; }
         // recall:  cell_attackID.push_back({pCell, attack_target_ID});
