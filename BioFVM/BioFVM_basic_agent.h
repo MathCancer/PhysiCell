@@ -57,6 +57,10 @@
 namespace BioFVM{
 
 void reset_max_basic_agent_ID( void );
+// make sure agents created from now on get IDs >= minimum_next_ID
+// (never lowers the counter). Used when agents are given IDs from elsewhere,
+// e.g., when resuming from saved output.
+void raise_max_basic_agent_ID( int minimum_next_ID );
 
 class Basic_Agent
 {
