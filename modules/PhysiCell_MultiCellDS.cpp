@@ -1683,6 +1683,12 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         {
             if (pCell->phenotype.death.dead)
             {
+                // Limitation: the necrosis entry function sets rupture_volume from the cell's
+                // volume when it died, and the saved data does not hold it. A resumed cell keeps
+                // its definition's rupture_volume (relative_rupture_volume times the definition's
+                // volume), as if necrosis had started at that volume. Until rupture_volume is
+                // saved, this does not capture the true rupture volume of necrotic cells in the
+                // swelling phase.
                 pCell->phenotype.cycle.sync_to_cycle_model( pCell->phenotype.death.current_model() );
                 pCell->functions.update_migration_bias = NULL;
                 phase_index = pCell->phenotype.cycle.model().find_phase_index(current_phase_code);
