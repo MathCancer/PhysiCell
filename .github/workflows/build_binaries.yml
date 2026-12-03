@@ -33,11 +33,7 @@ jobs:
         make ${{ matrix.projects.project }}
         make clean
         ${{ matrix.projects.extra_run }}
-        # use the static OpenMP library of the g++ that links the binary (its version changes with ubuntu-latest)
-        STATIC_OPENMP=$(g++ -print-file-name=libgomp.a)
-        if [ ! -f "$STATIC_OPENMP" ]; then echo "libgomp.a not found for $(g++ --version | head -1)"; exit 1; fi
-        echo "Using $STATIC_OPENMP"
-        make static STATIC_OPENMP=$STATIC_OPENMP
+        make static STATIC_OPENMP=/usr/lib/gcc/x86_64-linux-gnu/12/libgomp.a
       
     - name: Checking binary for ${{ matrix.projects.name }}
       run: |
@@ -181,7 +177,7 @@ jobs:
           {short_name: "episode", project: "episode-sample", name: "PhysiCell Episode", binary: "project", extra_run: ""},
         ]
     
-    runs-on: macos-15
+    runs-on: macos-14
 
     steps:
     - uses: actions/checkout@v4
