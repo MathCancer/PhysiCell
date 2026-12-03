@@ -1437,51 +1437,6 @@ int resume_from_MultiCellDS(std::string folder_path, std::string xml_filename, b
     return 0;
 }
 
-// Put a resumed cell on the cycle model and phase it was saved in, matching both by their saved
-// codes. create_cell() starts every cell on its definition's cycle model, but a dead cell was
-// saved on one of its death models. Never write the saved codes into model().code or
-// current_phase().code: those belong to the Cycle_Model that every cell of the type shares.
-static void restore_cycle_model_and_phase( Cell* pCell, int cycle_model_code, int current_phase_code )
-{
-    Phenotype& phenotype = pCell->phenotype;
-    if (phenotype.cycle.model().code != cycle_model_code)
-    {
-        int death_model_index = -1;
-        for (int k = 0; k < phenotype.death.models.size(); k++)
-        {
-            if (phenotype.death.models[k]->code == cycle_model_code)
-            {
-                death_model_index = k;
-                break;
-            }
-        }
-
-        if (death_model_index > -1)
-        {
-            // move the cell onto its death model the way Cell::start_death() does, but skip the
-            // death entry function: the saved volumes and rates already reflect it
-            phenotype.cycle.sync_to_cycle_model( *phenotype.death.models[death_model_index] );
-            pCell->functions.update_migration_bias = NULL;
-        }
-        else
-        {
-            std::cout << "Warning: cell " << pCell->ID << " was saved on cycle model " << cycle_model_code
-                      << ", which is neither its cell definition's cycle model (" << phenotype.cycle.model().code
-                      << ") nor one of its death models. Keeping the cell definition's cycle model." << std::endl;
-        }
-    }
-
-    int phase_index = phenotype.cycle.model().find_phase_index( current_phase_code );
-    if (phenotype.cycle.model().phases[phase_index].code != current_phase_code)
-    {
-        std::cout << "Warning: cell " << pCell->ID << " was saved in phase " << current_phase_code
-                  << ", which cycle model " << phenotype.cycle.model().code << " does not have. Starting it in phase "
-                  << phenotype.cycle.model().phases[phase_index].code << "." << std::endl;
-    }
-    phenotype.cycle.data.current_phase_index = phase_index;
-    return;
-}
-
 int recreate_sim_state(std::string filename, Microenvironment& M,   
     std::vector<std::pair<std::string, int>> custom_data_vars, bool create_cells, bool debug_print)
 {
@@ -1583,25 +1538,22 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         
         // -------- cycle and phase params
         fread(&dTemp, sizeof(double), 1, fp);
-        int cycle_model_code = int(dTemp);
         if (debug_print)
-        { std::cout << "phenotype.cycle.model().code= " << cycle_model_code  << std::endl; }
+        { std::cout << "phenotype.cycle.model().code= " << int(dTemp)  << std::endl; }
 
         fread(&dTemp, sizeof(double), 1, fp);
+        // std::cout << "phenotype.cycle.current_phase()= " << int(dTemp)  << std::endl;
         int current_phase_code = int(dTemp);   // used below
         if (debug_print)
-        { std::cout << "current_phase_code = " << current_phase_code << std::endl; }
-
-        // this may sync the cell to a new cycle model, which resets elapsed_time_in_phase,
-        // so it has to come before elapsed_time_in_phase is restored
-        if (create_cells)
-        { restore_cycle_model_and_phase( pCell, cycle_model_code, current_phase_code ); }
-
+        {
+            std::cout << "current_phase_code = " << current_phase_code << std::endl;
+            std::cout << "phenotype.cycle.current_phase().code = " << int(dTemp)  << std::endl;
+        }
+        
         fread(&dTemp, sizeof(double), 1, fp);
         if (debug_print)
         { std::cout << "phenotype.cycle.data.elapsed_time_in_phase= " << dTemp  << std::endl; }
-        if (create_cells)
-        { pCell->phenotype.cycle.data.elapsed_time_in_phase = dTemp; }
+        double elapsed_time_in_phase = dTemp;   // restored with the rest of the cycle state below
         
 
         // -------- volume params
@@ -1697,15 +1649,12 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         fread(&dTemp, sizeof(double), 1, fp);
         if (debug_print)
         { std::cout << "phenotype.cycle.data.exit_rate(phase_index)= " << dTemp  << std::endl; }
-        if (create_cells)
-        { pCell->phenotype.cycle.data.exit_rate(phase_index) = dTemp; }
+        double current_phase_exit_rate = dTemp;   // restored with the rest of the cycle state below
         
         // elapsed_time_in_phase (duplicate: rf. https://github.com/MathCancer/PhysiCell/pull/380)
         fread(&dTemp, sizeof(double), 1, fp);
         if (debug_print)
         { std::cout << "phenotype.cycle.data.elapsed_time_in_phase= " << dTemp  << std::endl; }
-        if (create_cells)
-        { pCell->phenotype.cycle.data.elapsed_time_in_phase = dTemp; }
         
 
         fread(&dTemp, sizeof(double), 1, fp);
@@ -1725,6 +1674,23 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         if (create_cells)
         { pCell->phenotype.death.current_death_model_index = (int)dTemp; }
         // std::cout << " -- past current_death_model_index " << std::endl;
+
+        // restore the cycle state. create_cell() put the cell on its definition's cycle model,
+        // but a dead cell was saved on its death model: move it there the way Cell::start_death()
+        // does, minus the death entry function, since the saved volumes and rates already reflect
+        // it. The sync resets the cycle data, so the saved phase and timing go in after it.
+        if (create_cells)
+        {
+            if (pCell->phenotype.death.dead)
+            {
+                pCell->phenotype.cycle.sync_to_cycle_model( pCell->phenotype.death.current_model() );
+                pCell->functions.update_migration_bias = NULL;
+                phase_index = pCell->phenotype.cycle.model().find_phase_index(current_phase_code);
+            }
+            pCell->phenotype.cycle.data.current_phase_index = phase_index;
+            pCell->phenotype.cycle.data.elapsed_time_in_phase = elapsed_time_in_phase;
+            pCell->phenotype.cycle.data.exit_rate(phase_index) = current_phase_exit_rate;
+        }
         
         int ndeath = 2;  // 2 types of death
         if (create_cells)
