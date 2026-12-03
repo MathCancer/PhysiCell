@@ -1437,6 +1437,51 @@ int resume_from_MultiCellDS(std::string folder_path, std::string xml_filename, b
     return 0;
 }
 
+// Put a resumed cell on the cycle model and phase it was saved in, matching both by their saved
+// codes. create_cell() starts every cell on its definition's cycle model, but a dead cell was
+// saved on one of its death models. Never write the saved codes into model().code or
+// current_phase().code: those belong to the Cycle_Model that every cell of the type shares.
+static void restore_cycle_model_and_phase( Cell* pCell, int cycle_model_code, int current_phase_code )
+{
+    Phenotype& phenotype = pCell->phenotype;
+    if (phenotype.cycle.model().code != cycle_model_code)
+    {
+        int death_model_index = -1;
+        for (int k = 0; k < phenotype.death.models.size(); k++)
+        {
+            if (phenotype.death.models[k]->code == cycle_model_code)
+            {
+                death_model_index = k;
+                break;
+            }
+        }
+
+        if (death_model_index > -1)
+        {
+            // move the cell onto its death model the way Cell::start_death() does, but skip the
+            // death entry function: the saved volumes and rates already reflect it
+            phenotype.cycle.sync_to_cycle_model( *phenotype.death.models[death_model_index] );
+            pCell->functions.update_migration_bias = NULL;
+        }
+        else
+        {
+            std::cout << "Warning: cell " << pCell->ID << " was saved on cycle model " << cycle_model_code
+                      << ", which is neither its cell definition's cycle model (" << phenotype.cycle.model().code
+                      << ") nor one of its death models. Keeping the cell definition's cycle model." << std::endl;
+        }
+    }
+
+    int phase_index = phenotype.cycle.model().find_phase_index( current_phase_code );
+    if (phenotype.cycle.model().phases[phase_index].code != current_phase_code)
+    {
+        std::cout << "Warning: cell " << pCell->ID << " was saved in phase " << current_phase_code
+                  << ", which cycle model " << phenotype.cycle.model().code << " does not have. Starting it in phase "
+                  << phenotype.cycle.model().phases[phase_index].code << "." << std::endl;
+    }
+    phenotype.cycle.data.current_phase_index = phase_index;
+    return;
+}
+
 int recreate_sim_state(std::string filename, Microenvironment& M,   
     std::vector<std::pair<std::string, int>> custom_data_vars, bool create_cells, bool debug_print)
 {
@@ -1538,23 +1583,20 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         
         // -------- cycle and phase params
         fread(&dTemp, sizeof(double), 1, fp);
+        int cycle_model_code = int(dTemp);
         if (debug_print)
-        { std::cout << "phenotype.cycle.model().code= " << int(dTemp)  << std::endl; }
+        { std::cout << "phenotype.cycle.model().code= " << cycle_model_code  << std::endl; }
 
-        if (create_cells)
-        { pCell->phenotype.cycle.model().code = int(dTemp); }
-        
         fread(&dTemp, sizeof(double), 1, fp);
-        // std::cout << "phenotype.cycle.current_phase()= " << int(dTemp)  << std::endl;
         int current_phase_code = int(dTemp);   // used below
         if (debug_print)
-        {
-            std::cout << "current_phase_code = " << current_phase_code << std::endl;
-            std::cout << "phenotype.cycle.current_phase().code = " << int(dTemp)  << std::endl;
-        }
+        { std::cout << "current_phase_code = " << current_phase_code << std::endl; }
+
+        // this may sync the cell to a new cycle model, which resets elapsed_time_in_phase,
+        // so it has to come before elapsed_time_in_phase is restored
         if (create_cells)
-        { pCell->phenotype.cycle.current_phase().code = int(dTemp); }
-        
+        { restore_cycle_model_and_phase( pCell, cycle_model_code, current_phase_code ); }
+
         fread(&dTemp, sizeof(double), 1, fp);
         if (debug_print)
         { std::cout << "phenotype.cycle.data.elapsed_time_in_phase= " << dTemp  << std::endl; }
