@@ -1541,9 +1541,6 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         if (debug_print)
         { std::cout << "phenotype.cycle.model().code= " << int(dTemp)  << std::endl; }
 
-        if (create_cells)
-        { pCell->phenotype.cycle.model().code = int(dTemp); }
-        
         fread(&dTemp, sizeof(double), 1, fp);
         // std::cout << "phenotype.cycle.current_phase()= " << int(dTemp)  << std::endl;
         int current_phase_code = int(dTemp);   // used below
@@ -1552,14 +1549,11 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
             std::cout << "current_phase_code = " << current_phase_code << std::endl;
             std::cout << "phenotype.cycle.current_phase().code = " << int(dTemp)  << std::endl;
         }
-        if (create_cells)
-        { pCell->phenotype.cycle.current_phase().code = int(dTemp); }
         
         fread(&dTemp, sizeof(double), 1, fp);
         if (debug_print)
         { std::cout << "phenotype.cycle.data.elapsed_time_in_phase= " << dTemp  << std::endl; }
-        if (create_cells)
-        { pCell->phenotype.cycle.data.elapsed_time_in_phase = dTemp; }
+        double elapsed_time_in_phase = dTemp;   // restored with the rest of the cycle state below
         
 
         // -------- volume params
@@ -1655,15 +1649,12 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         fread(&dTemp, sizeof(double), 1, fp);
         if (debug_print)
         { std::cout << "phenotype.cycle.data.exit_rate(phase_index)= " << dTemp  << std::endl; }
-        if (create_cells)
-        { pCell->phenotype.cycle.data.exit_rate(phase_index) = dTemp; }
+        double current_phase_exit_rate = dTemp;   // restored with the rest of the cycle state below
         
         // elapsed_time_in_phase (duplicate: rf. https://github.com/MathCancer/PhysiCell/pull/380)
         fread(&dTemp, sizeof(double), 1, fp);
         if (debug_print)
         { std::cout << "phenotype.cycle.data.elapsed_time_in_phase= " << dTemp  << std::endl; }
-        if (create_cells)
-        { pCell->phenotype.cycle.data.elapsed_time_in_phase = dTemp; }
         
 
         fread(&dTemp, sizeof(double), 1, fp);
@@ -1683,6 +1674,29 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         if (create_cells)
         { pCell->phenotype.death.current_death_model_index = (int)dTemp; }
         // std::cout << " -- past current_death_model_index " << std::endl;
+
+        // restore the cycle state. create_cell() put the cell on its definition's cycle model,
+        // but a dead cell was saved on its death model: move it there the way Cell::start_death()
+        // does, minus the death entry function, since the saved volumes and rates already reflect
+        // it. The sync resets the cycle data, so the saved phase and timing go in after it.
+        if (create_cells)
+        {
+            if (pCell->phenotype.death.dead)
+            {
+                // Limitation: the necrosis entry function sets rupture_volume from the cell's
+                // volume when it died, and the saved data does not hold it. A resumed cell keeps
+                // its definition's rupture_volume (relative_rupture_volume times the definition's
+                // volume), as if necrosis had started at that volume. Until rupture_volume is
+                // saved, this does not capture the true rupture volume of necrotic cells in the
+                // swelling phase.
+                pCell->phenotype.cycle.sync_to_cycle_model( pCell->phenotype.death.current_model() );
+                pCell->functions.update_migration_bias = NULL;
+                phase_index = pCell->phenotype.cycle.model().find_phase_index(current_phase_code);
+            }
+            pCell->phenotype.cycle.data.current_phase_index = phase_index;
+            pCell->phenotype.cycle.data.elapsed_time_in_phase = elapsed_time_in_phase;
+            pCell->phenotype.cycle.data.exit_rate(phase_index) = current_phase_exit_rate;
+        }
         
         int ndeath = 2;  // 2 types of death
         if (create_cells)
