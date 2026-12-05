@@ -68,6 +68,17 @@ Visit http://MathCancer.org/blog for the latest tutorials and help.
 
 **`make upgrade`**       : fetch the latest release of PhysiCell and overwrite the core library and sample projects. 
 
+#### macOS: ImageMagick font errors
+
+If `make jpeg` or `make gif` fails with `unable to read font` when using Homebrew ImageMagick, one reported workaround is to replace the standard formula with `imagemagick-full` ([issue #418](https://github.com/MathCancer/PhysiCell/issues/418)):
+
+```sh
+brew uninstall imagemagick
+brew install imagemagick-full
+```
+
+This workaround was reported to work on one macOS setup and is not confirmed for every configuration. The `make movie` target also requires `ffmpeg` (for example, `brew install ffmpeg`).
+
 ### Key Links 
 **Homepage:**     http://PhysiCell.org
 
