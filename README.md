@@ -71,7 +71,7 @@ Visit http://MathCancer.org/blog for the latest tutorials and help.
 ### Key Links 
 **Homepage:**     http://PhysiCell.org
 
-**Setup Guide:**  https://github.com/physicell-training/ws2023/blob/main/agenda.md#set-up-physicell 
+**Setup Guides:**  https://github.com/PhysiCell-Training/install_guides
 
 **Downloads:**    https://PhysiCell.sf.net AND https://github.com/MathCancer/PhysiCell/releases 
 
@@ -115,9 +115,9 @@ This release also includes an option to set the random number generator seed val
 
 We are grateful for contributions by Vincent Noël, Randy Heiland, Daniel Bergman, Heber Rocha, and Elmar Bucher in this release. 
 
-**NOTE 1:** MacOS users need to define a PHYSICELL_CPP environment variable to specify their OpenMP-enabled g++. See the [Setup Guides](https://github.com/physicell-training/ws2023/blob/main/agenda.md#set-up-physicell) for details.
+**NOTE 1:** MacOS users need to define a PHYSICELL_CPP environment variable to specify their OpenMP-enabled g++. See the [macOS setup guide](https://github.com/PhysiCell-Training/install_guides/blob/main/macos/README.md) for details.
 
-**NOTE 2:** Windows users need to follow an updated (from v1.8) MinGW64 installation procedure. This will install an updated version of g++, plus libraries that are needed for some of the intracellular models. See the [Setup Guides](https://github.com/physicell-training/ws2023/blob/main/agenda.md#set-up-physicell) for details.
+**NOTE 2:** Windows users need to follow an updated (from v1.8) MinGW64 installation procedure. This will install an updated version of g++, plus libraries that are needed for some of the intracellular models. See the [Windows setup guide](https://github.com/PhysiCell-Training/install_guides/blob/main/windows/README.md) for details.
 
 ### Major new features and changes in the 1.14.z versions
 #### 1.14.2
