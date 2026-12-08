@@ -210,7 +210,11 @@ void Cell_Container::update_all_cells(double t, double phenotype_dt_ , double me
 		for( int i=0; i < (*all_cells).size(); i++ )
 		{
 			Cell* pC = (*all_cells)[i]; 
-			if( pC->functions.update_velocity && pC->is_out_of_domain == false )
+			// out-of-domain cells never rebuild their neighbor lists, so clear them;
+			// otherwise they keep dangling pointers once those neighbors are deleted
+			if( pC->is_out_of_domain )
+			{ pC->state.neighbors.clear(); }
+			else if( pC->functions.update_velocity )
 			{ pC->functions.update_velocity( pC,pC->phenotype,time_since_last_mechanics ); }
 		}
 
@@ -222,8 +226,9 @@ void Cell_Container::update_all_cells(double t, double phenotype_dt_ , double me
 			#pragma omp parallel for 
 			for( int i=0; i < (*all_cells).size(); i++ )
 			{
-				Cell* pC = (*all_cells)[i]; 
-				dynamic_spring_attachments(pC,pC->phenotype,time_since_last_mechanics); 
+				Cell* pC = (*all_cells)[i];
+				if( pC->is_out_of_domain == false )
+				{ dynamic_spring_attachments(pC,pC->phenotype,time_since_last_mechanics); }
 			}		
 			#pragma omp parallel for 
 			for( int i=0; i < (*all_cells).size(); i++ )
