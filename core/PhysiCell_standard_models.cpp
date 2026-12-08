@@ -1430,6 +1430,9 @@ void dynamic_spring_attachments( Cell* pCell , Phenotype& phenotype, double dt )
     for( int j=spring_attachments_snapshot.size()-1; j >= 0; j-- )
     {
         Cell* pTest = spring_attachments_snapshot[j];
+		// out-of-domain cells are frozen outside the wall; never stay attached to them
+		if( pTest->is_out_of_domain )
+		{ detach_cells_as_spring( pCell , pTest ); continue; }
 		if (phenotype.cell_interactions.pAttackTarget==pTest || pTest->phenotype.cell_interactions.pAttackTarget==pCell) // do not let attackers detach randomly
 		{ continue; }
         if( UniformRandom() <= detachment_probability )

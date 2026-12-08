@@ -999,6 +999,10 @@ void Cell::add_potentials(Cell* other_agent)
 	// if( this->ID == other_agent->ID )
 	if( this == other_agent )
 	{ return; }
+	// out-of-domain cells can remain in a boundary voxel of the mechanics grid;
+	// don't interact with them or add them as neighbors
+	if( other_agent->is_out_of_domain )
+	{ return; }
 /*
 	// new April 2022: don't interact with cells with 0 volume 
 	// does not seem to really help 
