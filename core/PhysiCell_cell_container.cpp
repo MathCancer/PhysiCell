@@ -171,6 +171,8 @@ void Cell_Container::update_all_cells(double t, double phenotype_dt_ , double me
 		
 		cells_ready_to_die.clear();
 		cells_ready_to_divide.clear();
+		// divisions can place the parent or the daughter outside the domain
+		isolate_out_of_domain_cells();
 		time_since_last_phenotype = 0.0; // reset and then increment below for next cycle
 	}
 
@@ -222,8 +224,9 @@ void Cell_Container::update_all_cells(double t, double phenotype_dt_ , double me
 			#pragma omp parallel for 
 			for( int i=0; i < (*all_cells).size(); i++ )
 			{
-				Cell* pC = (*all_cells)[i]; 
-				dynamic_spring_attachments(pC,pC->phenotype,time_since_last_mechanics); 
+				Cell* pC = (*all_cells)[i];
+				if( pC->is_out_of_domain == false )
+				{ dynamic_spring_attachments(pC,pC->phenotype,time_since_last_mechanics); }
 			}		
 			#pragma omp parallel for 
 			for( int i=0; i < (*all_cells).size(); i++ )
@@ -274,12 +277,26 @@ void Cell_Container::update_all_cells(double t, double phenotype_dt_ , double me
 			if (!(*all_cells)[i]->is_out_of_domain && (*all_cells)[i]->is_movable)
 			{ (*all_cells)[i]->update_voxel_in_container(); }
 		}
+		// update_position() flags cells that moved out of the domain
+		isolate_out_of_domain_cells();
 		time_since_last_mechanics = 0.0; // reset and then increment below for next cycle
 	}
 
 	time_since_last_mechanics += diffusion_dt_;
 
 
+	return;
+}
+
+void Cell_Container::isolate_out_of_domain_cells( void )
+{
+	// still having a mechanics voxel means the cell has not been isolated yet
+	for( int i=0; i < (*all_cells).size(); i++ )
+	{
+		Cell* pC = (*all_cells)[i];
+		if( pC->is_out_of_domain && pC->get_current_mechanics_voxel_index() >= 0 )
+		{ pC->isolate_from_domain(); }
+	}
 	return;
 }
 

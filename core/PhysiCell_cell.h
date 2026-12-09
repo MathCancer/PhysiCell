@@ -250,6 +250,10 @@ class Cell : public Basic_Agent
 	void remove_self_from_attacked( void ); // I stop attacking whomever I attack
 	bool is_attacked_by( Cell* pCell ); // is pCell currently attacking me?
 
+	// for a cell that has left the domain: break all links to other cells (as in
+	// delete_cell) and remove it from the mechanics grid, but keep it in all_cells
+	void isolate_from_domain( void );
+
 	// I want to eventually deprecate this, by ensuring that 
 	// critical BioFVM and PhysiCell data elements are synced when they are needed 
 	
