@@ -999,10 +999,6 @@ void Cell::add_potentials(Cell* other_agent)
 	// if( this->ID == other_agent->ID )
 	if( this == other_agent )
 	{ return; }
-	// out-of-domain cells can remain in a boundary voxel of the mechanics grid;
-	// don't interact with them or add them as neighbors
-	if( other_agent->is_out_of_domain )
-	{ return; }
 /*
 	// new April 2022: don't interact with cells with 0 volume 
 	// does not seem to really help 
@@ -3494,6 +3490,33 @@ void Cell::remove_all_attached_cells( void )
 		state.attached_cells.clear(); 
 	}
 	return; 
+}
+
+void Cell::isolate_from_domain( void )
+{
+	// same link cleanup as delete_cell()
+	remove_all_attached_cells();
+	remove_all_attackers();
+	remove_self_from_attacked();
+	remove_all_spring_attachments();
+	remove_self_from_all_neighbors();
+	state.neighbors.clear();
+
+	// leave the mechanics grid so in-domain cells no longer find it as a neighbor
+	// (internalized substrates are not released: the cell is kept, and its
+	// microenvironment voxel index can be -1)
+	if( current_mechanics_voxel_index >= 0 )
+	{
+		container->remove_agent_from_voxel( this, current_mechanics_voxel_index );
+		container->add_agent_to_outer_voxel( this );
+		current_mechanics_voxel_index = -1;
+	}
+
+	// keep the out-of-domain flags in sync
+	is_out_of_domain = true;
+	is_active = false;
+	is_movable = false;
+	return;
 }
 
 void Cell::remove_all_spring_attachments( void )
