@@ -3377,8 +3377,9 @@ static bool report_custom_data_mismatches(
 
 	if( !valid )
 	{
-		std::cout << "  Define every custom_data variable in the first cell definition (the others inherit it)," << std::endl
-				  << "  and don't add variables in the other cell definitions." << std::endl << std::endl;
+		std::cout << "\n    Define every custom_data variable in the first (ID=\"0\") cell definition." << std::endl;
+		std::cout << "    All other cell definitions will inherit those same custom data variables and initial values." << std::endl;
+		std::cout << "    If you need to change the initial values in other cell definitions, do so in each of them."  << std::endl << std::endl;
 	}
 	return valid;
 }
