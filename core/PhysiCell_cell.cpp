@@ -3283,7 +3283,7 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 	std::set<std::string> names_in_this_block;
 	while( node1 )
 	{
-		// name of teh custom data
+		// name of the custom data
 		std::string name = xml_get_my_name( node1 );
 
 		// a repeated name would silently overwrite the earlier value (or, if one is a scalar
@@ -3304,8 +3304,16 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 		bool conserved = node1.attribute( "conserved").as_bool(); 
 
 		// get value(s)
-		std::string str_values = xml_get_my_string_value( node1 ); 
-		csv_to_vector( str_values.c_str() , values ); 
+		std::string str_values = xml_get_my_string_value( node1 );
+		// an empty value would become a zero-length vector variable (and csv_to_vector does not
+		// handle text without any number), so require at least one number
+		if( str_values.find_first_of( "0123456789" ) == std::string::npos )
+		{
+			std::cout << "ERROR: <custom_data> variable \"" << name << "\" of cell definition \""
+				<< pCD->name << "\" has no value. Give it a number (or a comma-separated list for a vector)." << std::endl;
+			exit(-1);
+		}
+		csv_to_vector( str_values.c_str() , values );
 		
 		// add variable if cell defaults  
 		// if the custom data is not yet found, add it 
