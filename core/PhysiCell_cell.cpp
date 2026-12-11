@@ -1995,20 +1995,10 @@ void display_cell_definitions( std::ostream& os )
 	}
 
 	// Every cell definition must end up with the same custom_data variables, or the .mat output
-	// and the custom signals/behaviors get misaligned. Without "parent_type", require every
-	// <custom_data> block in the XML to list the same names. With "parent_type", a block may
-	// leave out variables it inherits, so compare the variables after inheritance instead.
-	bool uses_parent_type = false;
-	for( pugi::xml_node cd_node = physicell_config_root.child( "cell_definitions" ).child( "cell_definition" ) ;
-		 cd_node ; cd_node = cd_node.next_sibling( "cell_definition" ) )
-	{
-		if( cd_node.attribute( "parent_type" ) )
-		{ uses_parent_type = true; break; }
-	}
-	bool custom_data_valid = uses_parent_type ?
-		validate_inherited_custom_data_variable_names() :
-		validate_custom_data_variable_names( physicell_config_root );
-	if( !custom_data_valid )
+	// and the custom signals/behaviors get misaligned. Every cell definition is first copied from
+	// its parent (parent_type, or else the default cell definition), so a <custom_data> block may
+	// leave out variables it inherits: compare the variables each cell definition ends up with.
+	if( !validate_inherited_custom_data_variable_names() )
 	{ exit(-1); }
 
 	return;
@@ -3346,24 +3336,10 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 	return pCD;
 }
 
-static std::set<std::string> get_custom_data_variable_names( pugi::xml_node cd_node )
-{
-	std::set<std::string> names;
-	pugi::xml_node node = cd_node.child( "custom_data" ).first_child();
-	while( node )
-	{
-		if( node.type() == pugi::node_element )
-		{ names.insert( xml_get_my_name( node ) ); }
-		node = node.next_sibling();
-	}
-	return names;
-}
-
 // Compare each (cell definition name, custom_data variable names) entry against the first,
 // print any mismatches, and return true if they all match.
 static bool report_custom_data_mismatches(
-	const std::vector< std::pair< std::string, std::set<std::string> > >& defs,
-	const std::string& what_is_compared )
+	const std::vector< std::pair< std::string, std::set<std::string> > >& defs )
 {
 	if( defs.empty() )
 	{ return true; }
@@ -3380,8 +3356,9 @@ static bool report_custom_data_mismatches(
 
 		if( valid )
 		{
-			std::cout << std::endl << "ERROR: Every <cell_definition> must define the same <custom_data> variables." << std::endl
-					  << "       Comparing " << what_is_compared << " against the first cell definition (\"" << reference_name << "\"):" << std::endl;
+			std::cout << std::endl << "ERROR: Every <cell_definition> must end up with the same <custom_data> variables." << std::endl
+					  << "       Comparing each cell definition's variables (its own plus those inherited from its parent)" << std::endl
+					  << "       against the first cell definition (\"" << reference_name << "\"):" << std::endl;
 		}
 		valid = false;
 
@@ -3400,20 +3377,10 @@ static bool report_custom_data_mismatches(
 
 	if( !valid )
 	{
-		std::cout << "  Add the missing variables (with any value) to each <custom_data> block." << std::endl << std::endl;
+		std::cout << "  Define every custom_data variable in the first cell definition (the others inherit it)," << std::endl
+				  << "  and don't add variables in the other cell definitions." << std::endl << std::endl;
 	}
 	return valid;
-}
-
-bool validate_custom_data_variable_names( pugi::xml_node root )
-{
-	std::vector< std::pair< std::string, std::set<std::string> > > defs;
-	for( pugi::xml_node cd_node = root.child( "cell_definitions" ).child( "cell_definition" ) ; cd_node ;
-		 cd_node = cd_node.next_sibling( "cell_definition" ) )
-	{
-		defs.push_back( std::make_pair( std::string( cd_node.attribute( "name" ).value() ), get_custom_data_variable_names( cd_node ) ) );
-	}
-	return report_custom_data_mismatches( defs, "the variables listed in the XML" );
 }
 
 bool validate_inherited_custom_data_variable_names( void )
@@ -3429,7 +3396,7 @@ bool validate_inherited_custom_data_variable_names( void )
 		{ names.insert( pCD->custom_data.vector_variables[k].name ); }
 		defs.push_back( std::make_pair( pCD->name, names ) );
 	}
-	return report_custom_data_mismatches( defs, "the variables after parent_type inheritance" );
+	return report_custom_data_mismatches( defs );
 }
 
 void initialize_cell_definitions_from_pugixml( pugi::xml_node root )

@@ -304,13 +304,9 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 void initialize_cell_definitions_from_pugixml( pugi::xml_node root );
 void initialize_cell_definitions_from_pugixml( void );
 
-// Returns true if every <cell_definition> has a <custom_data> block listing
-// the same set of variable names (values, units, and order are not compared).
-// Otherwise prints a report of the mismatches and returns false.
-bool validate_custom_data_variable_names( pugi::xml_node root );
-
-// Returns true if every parsed cell definition ends up (after parent_type inheritance) with the
-// same set of custom_data variable names, scalar and vector. Otherwise prints a report and returns false.
+// Returns true if every parsed cell definition ends up (after inheritance from its parent_type or
+// the default cell definition) with the same set of custom_data variable names, scalar and vector.
+// Values, units, and order are not compared. Otherwise prints a report and returns false.
 bool validate_inherited_custom_data_variable_names( void );
 
 extern std::vector<double> (*cell_division_orientation)(void);

@@ -3,8 +3,8 @@
   every sample project's config/PhysiCell_settings.xml and report the results.
 
   Each project passes if all of its <cell_definition>s list the same set of
-  <custom_data> variable names (values, units, and order are ignored). As in PhysiCell,
-  projects that use "parent_type" are compared after inheritance instead (marked "inherited").
+  <custom_data> variable names after inheritance (values, units, and order are ignored),
+  as in PhysiCell. Projects that use "parent_type" are marked "parent_type".
 
   Usage (from the PhysiCell root directory, or pass the sample_projects path):
     python beta/check_custom_data_samples.py [sample_projects_dir]
@@ -40,14 +40,14 @@ def main():
             errors.append(project)
             continue
 
-        inherited = ", inherited" if parent_type_defs else ""
+        uses_pt = ", parent_type" if parent_type_defs else ""
         if mismatches:
-            print(f"MISMATCH  {project}{' (inherited)' if parent_type_defs else ''}")
-            print_mismatches(ref_name, mismatches, indent="          ", inherited=bool(parent_type_defs))
+            print(f"MISMATCH  {project}{' (parent_type)' if parent_type_defs else ''}")
+            print_mismatches(ref_name, mismatches, indent="          ")
             failed.append(project)
         else:
             print(f"OK        {project} ({len(cell_defs)} cell definitions, "
-                  f"{len(ref_names)} custom_data variables{inherited})")
+                  f"{len(ref_names)} custom_data variables{uses_pt})")
             passed.append(project)
 
     print()

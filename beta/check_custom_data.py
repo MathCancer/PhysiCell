@@ -2,10 +2,10 @@
   check_custom_data.py - verify that every <cell_definition> in a PhysiCell .xml model
   has the same set of <custom_data> variable names (values, units, and order are ignored).
 
-  As in PhysiCell: if no <cell_definition> has a "parent_type" attribute, every <custom_data>
-  block must list the same names. If "parent_type" is used, a block may leave out variables
-  it inherits, so each cell definition's variables are compared after inheritance instead
-  (its parent's variables plus its own) - an extra variable in one cell type is still an error.
+  As in PhysiCell, each cell definition's variables are compared after inheritance: every cell
+  definition is first copied from its parent (its parent_type, or else the default cell
+  definition), so a <custom_data> block may leave out variables it inherits. An extra variable
+  in one cell type is still an error.
 
   This is the same check PhysiCell performs at startup; mismatched custom_data
   variables across cell definitions lead to corrupted output and rules indexing.
@@ -57,9 +57,8 @@ def find_mismatches(xml_file):
 
     Returns (cell_defs, ref_name, ref_names, mismatches, parent_type_defs), where mismatches
     is a list of (cell_def_name, missing_names, extra_names) and parent_type_defs lists the
-    names of cell definitions with a "parent_type" attribute. If parent_type_defs is empty,
-    the names listed in each <custom_data> block are compared; otherwise the names each
-    cell definition ends up with after inheritance are compared (as PhysiCell does).
+    names of cell definitions with a "parent_type" attribute. The names each cell definition
+    ends up with after inheritance are compared (as PhysiCell does).
     Raises ET.ParseError or OSError if the file can't be read.
     """
     root = ET.parse(xml_file).getroot()
@@ -68,10 +67,7 @@ def find_mismatches(xml_file):
     if not cell_defs:
         return cell_defs, None, set(), [], parent_type_defs
 
-    if parent_type_defs:
-        defs = inherited_custom_data_names(cell_defs)
-    else:
-        defs = [(cd.get("name"), custom_data_names(cd)) for cd in cell_defs]
+    defs = inherited_custom_data_names(cell_defs)
 
     ref_name, ref_names = defs[0]
     mismatches = []
@@ -81,9 +77,8 @@ def find_mismatches(xml_file):
     return cell_defs, ref_name, ref_names, mismatches, parent_type_defs
 
 
-def print_mismatches(ref_name, mismatches, indent="  ", inherited=False):
-    what = "the variables after parent_type inheritance" if inherited else "the variables listed in the XML"
-    print(f'{indent}Comparing {what} against the first cell definition ("{ref_name}"):')
+def print_mismatches(ref_name, mismatches, indent="  "):
+    print(f'{indent}Comparing the variables after inheritance against the base cell definition ("{ref_name}"):')
     for name, missing, extra in mismatches:
         print(f'{indent}cell definition "{name}":')
         for var in missing:
@@ -111,8 +106,8 @@ def check_file(xml_file):
               f"{len(ref_names)} custom_data variables: {', '.join(sorted(ref_names)) or 'none'}; {note})")
         return 0
 
-    print(f"{xml_file}: MISMATCH ({note}) - every <cell_definition> must define the same <custom_data> variables.")
-    print_mismatches(ref_name, mismatches, inherited=bool(parent_type_defs))
+    print(f"{xml_file}: MISMATCH ({note}) - every <cell_definition> must end up with the same <custom_data> variables.")
+    print_mismatches(ref_name, mismatches)
     return 1
 
 
