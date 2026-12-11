@@ -1,4 +1,5 @@
 This config files (.xml) here are primarily used for testing the validity of <custom_data>.
+It is required to test against the `template` project executable.
 The basic format should be:
 
 * in the first <cell_definition>, name it whatever you want, but assign its `ID="0"`
