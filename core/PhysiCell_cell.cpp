@@ -3279,12 +3279,23 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 
 	// set up custom data 
 	node = cd_node.child( "custom_data" );
-	pugi::xml_node node1 = node.first_child(); 
+	pugi::xml_node node1 = node.first_child();
+	std::set<std::string> names_in_this_block;
 	while( node1 )
 	{
-		// name of teh custom data 
-		std::string name = xml_get_my_name( node1 ); 
-		
+		// name of teh custom data
+		std::string name = xml_get_my_name( node1 );
+
+		// a repeated name would silently overwrite the earlier value (or, if one is a scalar
+		// and the other a vector, create two variables with the same name)
+		if( names_in_this_block.count( name ) )
+		{
+			std::cout << "ERROR: <custom_data> of cell definition \"" << pCD->name << "\" lists \""
+				<< name << "\" more than once. Each variable name may appear only once." << std::endl << std::endl;
+			exit(-1);
+		}
+		names_in_this_block.insert( name );
+
 		// units 
 		std::string units = node1.attribute( "units").value(); 		
 		std::vector<double> values; // ( length, 0.0 ); 
@@ -3336,43 +3347,129 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 	return pCD;
 }
 
-// Compare each (cell definition name, custom_data variable names) entry against the first,
-// print any mismatches, and return true if they all match.
-static bool report_custom_data_mismatches(
-	const std::vector< std::pair< std::string, std::set<std::string> > >& defs )
+// The custom_data layout of one cell definition: its scalar variable names and its vector
+// variable names and lengths, in order. The .mat output uses the first cell's layout for every
+// cell, so every cell definition must have exactly the same layout.
+struct Custom_Data_Layout
 {
-	if( defs.empty() )
+	std::string cell_definition_name;
+	std::vector<std::string> scalar_names;
+	std::vector<std::string> vector_names;
+	std::vector<int> vector_lengths;
+};
+
+static Custom_Data_Layout get_custom_data_layout( Cell_Definition* pCD )
+{
+	Custom_Data_Layout layout;
+	layout.cell_definition_name = pCD->name;
+	for( int k = 0 ; k < pCD->custom_data.variables.size() ; k++ )
+	{ layout.scalar_names.push_back( pCD->custom_data.variables[k].name ); }
+	for( int k = 0 ; k < pCD->custom_data.vector_variables.size() ; k++ )
+	{
+		layout.vector_names.push_back( pCD->custom_data.vector_variables[k].name );
+		layout.vector_lengths.push_back( pCD->custom_data.vector_variables[k].value.size() );
+	}
+	return layout;
+}
+
+// "name" for a scalar, "name (vector of length L)" for a vector
+static std::string describe_custom_data_variable( const Custom_Data_Layout& layout, const std::string& name )
+{
+	for( int k = 0 ; k < layout.vector_names.size() ; k++ )
+	{
+		if( layout.vector_names[k] == name )
+		{ return name + " (vector of length " + std::to_string( layout.vector_lengths[k] ) + ")"; }
+	}
+	return name;
+}
+
+static std::string join_names( const std::vector<std::string>& names )
+{
+	std::string out;
+	for( int k = 0 ; k < names.size() ; k++ )
+	{ out += ( k > 0 ? ", " : "" ) + names[k]; }
+	return out;
+}
+
+// Return the problems with one cell definition's layout compared to the reference layout
+// (pass the reference as both arguments to check it on its own).
+static std::vector<std::string> compare_custom_data_layouts( const Custom_Data_Layout& reference, const Custom_Data_Layout& layout )
+{
+	std::vector<std::string> problems;
+
+	// a name used for both a scalar and a vector variable
+	std::set<std::string> scalars( layout.scalar_names.begin() , layout.scalar_names.end() );
+	for( int k = 0 ; k < layout.vector_names.size() ; k++ )
+	{
+		if( scalars.count( layout.vector_names[k] ) )
+		{ problems.push_back( "both a scalar and a vector: " + layout.vector_names[k] ); }
+	}
+	if( &reference == &layout )
+	{ return problems; }
+
+	// missing, extra, and scalar/vector or vector length differences (by description)
+	std::vector<std::string> ref_all = reference.scalar_names;
+	ref_all.insert( ref_all.end() , reference.vector_names.begin() , reference.vector_names.end() );
+	std::vector<std::string> all = layout.scalar_names;
+	all.insert( all.end() , layout.vector_names.begin() , layout.vector_names.end() );
+	std::set<std::string> ref_set( ref_all.begin() , ref_all.end() );
+	std::set<std::string> set( all.begin() , all.end() );
+
+	for( const std::string& name : ref_set )
+	{
+		if( set.count( name ) == 0 )
+		{ problems.push_back( "missing: " + describe_custom_data_variable( reference, name ) ); }
+		else
+		{
+			std::string ref_desc = describe_custom_data_variable( reference, name );
+			std::string desc = describe_custom_data_variable( layout, name );
+			if( ref_desc != desc )
+			{ problems.push_back( "differs: " + desc + " here, but " + ref_desc + " in the first cell definition" ); }
+		}
+	}
+	for( const std::string& name : set )
+	{
+		if( ref_set.count( name ) == 0 )
+		{ problems.push_back( "extra:   " + describe_custom_data_variable( layout, name ) ); }
+	}
+
+	// same variables, but in a different order: the output would put values under the wrong names
+	if( problems.empty() && layout.scalar_names != reference.scalar_names )
+	{ problems.push_back( "different order: " + join_names( layout.scalar_names ) + " (first cell definition: " + join_names( reference.scalar_names ) + ")" ); }
+	if( problems.empty() && layout.vector_names != reference.vector_names )
+	{ problems.push_back( "different vector order: " + join_names( layout.vector_names ) + " (first cell definition: " + join_names( reference.vector_names ) + ")" ); }
+
+	return problems;
+}
+
+// Compare each cell definition's custom_data layout against the first, print any problems,
+// and return true if they all match.
+static bool report_custom_data_mismatches( const std::vector<Custom_Data_Layout>& layouts )
+{
+	if( layouts.empty() )
 	{ return true; }
 
-	const std::string& reference_name = defs[0].first;
-	const std::set<std::string>& reference_names = defs[0].second;
+	const Custom_Data_Layout& reference = layouts[0];
 
 	bool valid = true;
-	for( int n = 1 ; n < defs.size() ; n++ )
+	for( int n = 0 ; n < layouts.size() ; n++ )
 	{
-		const std::set<std::string>& names = defs[n].second;
-		if( names == reference_names )
+		std::vector<std::string> problems = compare_custom_data_layouts( reference, layouts[n] );
+		if( problems.empty() )
 		{ continue; }
 
 		if( valid )
 		{
-			std::cout << std::endl << "ERROR: Every <cell_definition> must end up with the same <custom_data> variables." << std::endl
+			std::cout << std::endl << "ERROR: Every <cell_definition> must end up with the same <custom_data> variables" << std::endl
+					  << "       (same names, each a scalar or a vector of the same length, in the same order)." << std::endl
 					  << "       Comparing each cell definition's variables (its own plus those inherited from its parent)" << std::endl
-					  << "       against the first cell definition (\"" << reference_name << "\"):" << std::endl;
+					  << "       against the first cell definition (\"" << reference.cell_definition_name << "\"):" << std::endl;
 		}
 		valid = false;
 
-		std::cout << "  cell definition \"" << defs[n].first << "\":" << std::endl;
-		for( const std::string& name : reference_names )
-		{
-			if( names.count( name ) == 0 )
-			{ std::cout << "    missing: " << name << std::endl; }
-		}
-		for( const std::string& name : names )
-		{
-			if( reference_names.count( name ) == 0 )
-			{ std::cout << "    extra:   " << name << std::endl; }
-		}
+		std::cout << "  cell definition \"" << layouts[n].cell_definition_name << "\":" << std::endl;
+		for( int k = 0 ; k < problems.size() ; k++ )
+		{ std::cout << "    " << problems[k] << std::endl; }
 	}
 
 	if( !valid )
@@ -3386,18 +3483,10 @@ static bool report_custom_data_mismatches(
 
 bool validate_inherited_custom_data_variable_names( void )
 {
-	std::vector< std::pair< std::string, std::set<std::string> > > defs;
+	std::vector<Custom_Data_Layout> layouts;
 	for( int n = 0 ; n < cell_definitions_by_index.size() ; n++ )
-	{
-		Cell_Definition* pCD = cell_definitions_by_index[n];
-		std::set<std::string> names;
-		for( int k = 0 ; k < pCD->custom_data.variables.size() ; k++ )
-		{ names.insert( pCD->custom_data.variables[k].name ); }
-		for( int k = 0 ; k < pCD->custom_data.vector_variables.size() ; k++ )
-		{ names.insert( pCD->custom_data.vector_variables[k].name ); }
-		defs.push_back( std::make_pair( pCD->name, names ) );
-	}
-	return report_custom_data_mismatches( defs );
+	{ layouts.push_back( get_custom_data_layout( cell_definitions_by_index[n] ) ); }
+	return report_custom_data_mismatches( layouts );
 }
 
 void initialize_cell_definitions_from_pugixml( pugi::xml_node root )
