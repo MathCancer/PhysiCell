@@ -30,9 +30,10 @@
   cell definition that inherits are dropped.
 
   custom_data check (same rule as beta/check_custom_data.py and PhysiCell's startup check):
-  after flattening, every cell definition must have the same set of <custom_data> variable
-  names. A child that adds a variable (in its own <custom_data> or via its parent) or lacks one
-  is reported, with where the extra variable came from. PhysiCell refuses to run such a model.
+  after inheritance, every cell definition must have the same <custom_data> variables: same
+  names, each a scalar or a vector of the same length, in the same order, with no repeated or
+  empty variables. Problems are reported, with where each extra variable came from (its own
+  <custom_data> or a parent). PhysiCell refuses to run such a model.
 
   Usage:
     python beta/xml_hier2flat.py hierarchical.xml [-o flat.xml] [--check]
@@ -50,7 +51,7 @@ import copy
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from check_custom_data import custom_data_names
+from check_custom_data import custom_data_names, analyze, describe_layout
 
 # attributes that identify one element among same-tag siblings
 KEY_ATTRS = ("name", "substrate", "index", "start_index", "end_index", "code")
@@ -68,39 +69,34 @@ DEAD_PHAGOCYTOSIS_TAGS = ("apoptotic_phagocytosis_rate", "necrotic_phagocytosis_
 NOT_INHERITED = ("phenotype/intracellular", "initial_parameter_distributions")
 
 
-def check_custom_data(original_cds, flat, parent_of):
-    """Compare the flattened cell definitions' custom_data variables (= the variables each
-    cell definition ends up with after inheritance, as PhysiCell checks them) against the base
-    cell definition. Return a list of report lines; empty if they all match."""
-    if not flat:
-        return []
+def custom_data_report(analysis, original_cds, parent_of):
+    """Format check_custom_data.analyze() results (computed on the hierarchical file) as report
+    lines, noting for each extra variable which cell definition introduced it. Empty if valid."""
+    cell_defs, ref_name, ref, results, _ = analysis
     own = {cd.get("name"): custom_data_names(cd) for cd in original_cds}
-    names = {name: custom_data_names(cd) for name, cd in flat.items()}
-    ref = next((n for n in flat if is_base(flat[n])), next(iter(flat)))
 
     def introduced_by(name, var):
         """The ancestor (or the cell definition itself) furthest up the chain that lists var."""
         origin, n = None, name
-        while n is not None and n != ref:
+        while n is not None and n != ref_name:
             if var in own.get(n, set()):
                 origin = n
             n = parent_of.get(n)
         return origin
 
     lines = []
-    for name, vars_ in names.items():
-        if name == ref or vars_ == names[ref]:
-            continue
+    for name, problems in results:
         lines.append(f'  cell definition "{name}":')
-        for var in sorted(names[ref] - vars_):
-            lines.append(f"    missing: {var}")
-        for var in sorted(vars_ - names[ref]):
-            origin = introduced_by(name, var)
-            where = ("its own <custom_data>" if origin == name
-                     else f'inherited from "{origin}"' if origin else "unknown origin")
-            lines.append(f"    extra:   {var}  ({where})")
+        for kind, var, text in problems:
+            if kind == "extra":
+                origin = introduced_by(name, var)
+                where = ("its own <custom_data>" if origin == name
+                         else f'inherited from "{origin}"' if origin else "unknown origin")
+                text = f"{text}  ({where})"
+            lines.append(f"    {text}")
     if lines:
-        lines.insert(0, f'  Comparing each cell definition\'s variables after inheritance against "{ref}":')
+        lines.insert(0, f'  Comparing each cell definition\'s variables after inheritance against '
+                        f'the first cell definition ("{ref_name}"):')
     return lines
 
 
@@ -320,6 +316,7 @@ def main():
     root = tree.getroot()
     uses_parent_type = any(cd.get("parent_type") is not None
                            for cd in root.findall("cell_definitions/cell_definition"))
+    analysis = analyze(root)  # before flatten() replaces the cell definitions
     report, problems, cds, flat, parent_of = flatten(root)
 
     print(f"{in_file}: {'uses' if uses_parent_type else 'does not use'} parent_type")
@@ -327,20 +324,19 @@ def main():
     for p in problems:
         print(f"  WARNING: {p}")
 
-    custom_data_report = check_custom_data(cds, flat, parent_of)
-    if custom_data_report:
+    cd_report = custom_data_report(analysis, cds, parent_of)
+    if cd_report:
         print("\ncustom_data: MISMATCH - every <cell_definition> must end up with the same "
-              "<custom_data> variables")
+              "<custom_data> variables (same names, scalar or same-length vector, same order)")
         print("  (PhysiCell will refuse to run this model; the flattened file has the same problem).")
-        print("\n".join(custom_data_report))
+        print("\n".join(cd_report))
     elif flat:
-        ref = next((cd for cd in flat.values() if is_base(cd)), next(iter(flat.values())))
-        ref_names = sorted(custom_data_names(ref))
-        print(f"\ncustom_data: OK - every cell definition has the same {len(ref_names)} "
-              f"variables: {', '.join(ref_names) or 'none'}")
+        ref = analysis[2]
+        print(f"\ncustom_data: OK - every cell definition has the same {len(ref.names())} "
+              f"variables: {describe_layout(ref)}")
 
     if check_only:
-        sys.exit(1 if problems or custom_data_report else 0)
+        sys.exit(1 if problems or cd_report else 0)
 
     cell_defs_node = root.find("cell_definitions")
     if cell_defs_node is not None:
@@ -348,7 +344,7 @@ def main():
     tree.write(out_file, encoding="utf-8", xml_declaration=True)
     print(f"\n---> wrote {out_file}")
     print("     Check that it defines your model as intended before using it.")
-    sys.exit(1 if problems or custom_data_report else 0)
+    sys.exit(1 if problems or cd_report else 0)
 
 
 if __name__ == "__main__":

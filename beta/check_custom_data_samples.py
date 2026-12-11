@@ -2,9 +2,10 @@
   check_custom_data_samples.py - run the custom_data check (see check_custom_data.py) on
   every sample project's config/PhysiCell_settings.xml and report the results.
 
-  Each project passes if all of its <cell_definition>s list the same set of
-  <custom_data> variable names after inheritance (values, units, and order are ignored),
-  as in PhysiCell. Projects that use "parent_type" are marked "parent_type".
+  Each project passes if all of its <cell_definition>s end up, after inheritance, with the same
+  <custom_data> variables: same names, each a scalar or a vector of the same length, in the same
+  order, with no repeated or empty variables (values and units are ignored), as in PhysiCell.
+  Projects that use "parent_type" are marked "parent_type".
 
   Usage (from the PhysiCell root directory, or pass the sample_projects path):
     python beta/check_custom_data_samples.py [sample_projects_dir]
@@ -34,7 +35,7 @@ def main():
     for xml_file in xml_files:
         project = os.path.basename(os.path.dirname(os.path.dirname(xml_file)))
         try:
-            cell_defs, ref_name, ref_names, mismatches, parent_type_defs = find_mismatches(xml_file)
+            cell_defs, ref_name, ref, mismatches, parent_type_defs = find_mismatches(xml_file)
         except (ET.ParseError, OSError) as e:
             print(f"ERROR     {project}: {e}")
             errors.append(project)
@@ -47,7 +48,7 @@ def main():
             failed.append(project)
         else:
             print(f"OK        {project} ({len(cell_defs)} cell definitions, "
-                  f"{len(ref_names)} custom_data variables{uses_pt})")
+                  f"{len(ref.names())} custom_data variables{uses_pt})")
             passed.append(project)
 
     print()
