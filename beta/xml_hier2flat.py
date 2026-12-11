@@ -31,8 +31,7 @@
 
   custom_data check (same rule as beta/check_custom_data.py and PhysiCell's startup check):
   after flattening, every cell definition must have the same set of <custom_data> variable
-  names (if no parent_type is used at all, the <custom_data> blocks as written must match,
-  as in PhysiCell). A child that adds a variable (in its own <custom_data> or via its parent) or lacks one
+  names. A child that adds a variable (in its own <custom_data> or via its parent) or lacks one
   is reported, with where the extra variable came from. PhysiCell refuses to run such a model.
 
   Usage:
@@ -76,9 +75,7 @@ def check_custom_data(original_cds, flat, parent_of):
     if not flat:
         return []
     own = {cd.get("name"): custom_data_names(cd) for cd in original_cds}
-    # As PhysiCell does: without any parent_type, the <custom_data> blocks as written must match
-    literal = not any(cd.get("parent_type") is not None for cd in original_cds)
-    names = own if literal else {name: custom_data_names(cd) for name, cd in flat.items()}
+    names = {name: custom_data_names(cd) for name, cd in flat.items()}
     ref = next((n for n in flat if is_base(flat[n])), next(iter(flat)))
 
     def introduced_by(name, var):
@@ -103,9 +100,7 @@ def check_custom_data(original_cds, flat, parent_of):
                      else f'inherited from "{origin}"' if origin else "unknown origin")
             lines.append(f"    extra:   {var}  ({where})")
     if lines:
-        what = ("the variables listed in each <custom_data> block (no parent_type is used)"
-                if literal else "each cell definition's variables after inheritance")
-        lines.insert(0, f'  Comparing {what} against "{ref}":')
+        lines.insert(0, f'  Comparing each cell definition\'s variables after inheritance against "{ref}":')
     return lines
 
 
