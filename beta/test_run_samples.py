@@ -22,10 +22,11 @@
 #
 #  Reminder:
 # $ ls user_projects/
-# biorobots/		hetero/			pred_prey/		worm/
-# cancer_biorobots/	interaction/		rules/
-# cancer_immune/		custom_division/  mechano/		template/
-# celltypes3/		physimess/		virus_mac/
+# biorobots/            hetero/               rules/
+# cancer_biorobots/     interaction/          template/
+# cancer_immune/        mechano/              virus_mac/
+# celltypes3/           physimess/            worm/
+# custom_division/      pred_prey/
 
 # Sample projects: template biorobots-sample cancer-biorobots-sample cancer-immune-sample
 #                  celltypes3-sample heterogeneity-sample pred-prey-farmer virus-macrophage-sample
@@ -37,7 +38,7 @@
 #
 #
 #   If you want to cleanup the created execs:
-# $ rm -rf template biorobots cancer_biorobots cancer_immune_3D celltypes3 hetero pred_prey virus_mac worm interaction mechano rules physimess custom_division
+# $ rm template_sample biorobots cancer_biorobots cancer_immune_3D celltypes3 hetero pred_prey virus_mac worm interaction mechano_sample rules_sample physimess custom_division_sample physimess_sample
 
 import subprocess
 import xml.etree.ElementTree as ET
@@ -54,9 +55,9 @@ model_execs = ["project", "biorobots", "cancer_biorobots", "celltypes3", "hetero
 max_times = [1440, 10, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 3600]
 
 # if you want to include the 3D cancer_immune sample, uncomment these 3 lines
-user_proj.append("cancer_immune") 
-model_execs.append("cancer_immune_3D") 
-max_times.append(61)
+#user_proj.append("cancer_immune") 
+#model_execs.append("cancer_immune_3D") 
+#max_times.append(61)
 
 for (uproj, myexec, max_time) in zip(user_proj, model_execs, max_times):
     print("\n\n------------   ",uproj,myexec, "   ----------------------------------")

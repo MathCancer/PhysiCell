@@ -119,10 +119,15 @@ class Cell_Definition
 {
  private:
  public: 
-	int type; 
-	std::string name; 
+	int type;
+	std::string name;
 
-	bool is_movable; 
+	// cell definition this one inherited from when parsed from XML ("" if none), and
+	// whether that parent was named with a "parent_type" attribute (vs. implicitly the default)
+	std::string parent_name;
+	bool parent_type_specified;
+
+	bool is_movable;
  
 	Microenvironment* pMicroenvironment; 
 	
@@ -296,8 +301,13 @@ Cell_Definition& get_cell_definition( std::string search_string ); // done
 Cell_Definition& get_cell_definition( int search_type );  
 
 Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node ); 
-void initialize_cell_definitions_from_pugixml( pugi::xml_node root ); 
+void initialize_cell_definitions_from_pugixml( pugi::xml_node root );
 void initialize_cell_definitions_from_pugixml( void );
+
+// Returns true if every parsed cell definition ends up (after inheritance from its parent_type or
+// the default cell definition) with the same set of custom_data variable names, scalar and vector.
+// Values, units, and order are not compared. Otherwise prints a report and returns false.
+bool validate_inherited_custom_data_variable_names( void );
 
 extern std::vector<double> (*cell_division_orientation)(void);
 

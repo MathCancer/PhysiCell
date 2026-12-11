@@ -86,7 +86,8 @@
 #include <signal.h>  // for segfault
 
 #include <algorithm>
-#include <iterator> 
+#include <iterator>
+#include <set>
 
 namespace PhysiCell{
 
@@ -140,8 +141,11 @@ Cell_Definition::Cell_Definition()
 	// set up the default parameters 
 		// the default Cell_Parameters constructor should take care of this
 		
-	type = 0; 
-	name = "unnamed"; 
+	type = 0;
+	name = "unnamed";
+
+	parent_name = "";
+	parent_type_specified = false;
 
 	is_movable = true;
 
@@ -190,18 +194,20 @@ Cell_Definition::Cell_Definition( Cell_Definition& cd )
 	// set up the default parameters 
 		// the default Cell_Parameters constructor should take care of this
 		
-	type = cd.type; 
-	name = cd.name; 
-	 
+	type = cd.type;
+	name = cd.name;
+	parent_name = cd.parent_name;
+	parent_type_specified = cd.parent_type_specified;
+
 	parameters = cd.parameters;
-	custom_data = cd.custom_data; 
-	functions = cd.functions; 
-	phenotype = cd.phenotype; 
-	
-	// this is the whole reason we need ot make a copy constructor 
-	parameters.pReference_live_phenotype = &phenotype; 
-	
-	cell_definitions_by_index.push_back( this ); 
+	custom_data = cd.custom_data;
+	functions = cd.functions;
+	phenotype = cd.phenotype;
+
+	// this is the whole reason we need ot make a copy constructor
+	parameters.pReference_live_phenotype = &phenotype;
+
+	cell_definitions_by_index.push_back( this );
 	
 	return; 
 }
@@ -214,18 +220,20 @@ Cell_Definition& Cell_Definition::operator=( const Cell_Definition& cd )
 	// set up the default parameters 
 		// the default Cell_Parameters constructor should take care of this
 		
-	type = cd.type; 
-	name = cd.name; 
-	 
+	type = cd.type;
+	name = cd.name;
+	parent_name = cd.parent_name;
+	parent_type_specified = cd.parent_type_specified;
+
 	parameters = cd.parameters;
-	custom_data = cd.custom_data; 
-	functions = cd.functions; 
-	phenotype = cd.phenotype; 
-	
-	// this is the whole reason we need ot make a copy constructor 
-	parameters.pReference_live_phenotype = &phenotype; 
-	
-	// commented out on March 10, 2020 
+	custom_data = cd.custom_data;
+	functions = cd.functions;
+	phenotype = cd.phenotype;
+
+	// this is the whole reason we need ot make a copy constructor
+	parameters.pReference_live_phenotype = &phenotype;
+
+	// commented out on March 10, 2020
 	// cell_definitions_by_index.push_back( this ); 
 	
 	return *this; 
@@ -1829,7 +1837,14 @@ void display_cell_definitions( std::ostream& os )
 	for( int n=0; n < cell_definitions_by_index.size() ; n++ )
 	{
 		Cell_Definition* pCD = cell_definitions_by_index[n]; 
-		os << n << " :: type:" << pCD->type << " name: " << pCD->name << std::endl; 
+		os << n << " :: type:" << pCD->type << " name: " << pCD->name << std::endl;
+		if( pCD->parent_name.empty() )
+		{ os << "\t inherits from: none" << std::endl; }
+		else
+		{
+			os << "\t inherits from: " << pCD->parent_name
+			   << ( pCD->parent_type_specified ? " (parent_type)" : " (implicit default)" ) << std::endl;
+		}
 
 		// summarize cycle model 
 		if( pCD->phenotype.cycle.pCycle_Model != NULL )
@@ -1975,11 +1990,18 @@ void display_cell_definitions( std::ostream& os )
 		{
 			os << "\t\t" << pCCD->vector_variables[k] << std::endl; 
 		}
-		os << "\t\t\tNOTE: custom vector data will eventually be merged with custom data" << std::endl; 
-			
+		os << "\t\t\tNOTE: custom vector data will eventually be merged with custom data" << std::endl;
+
 	}
-	
-	return; 
+
+	// Every cell definition must end up with the same custom_data variables, or the .mat output
+	// and the custom signals/behaviors get misaligned. Every cell definition is first copied from
+	// its parent (parent_type, or else the default cell definition), so a <custom_data> block may
+	// leave out variables it inherits: compare the variables each cell definition ends up with.
+	if( !validate_inherited_custom_data_variable_names() )
+	{ exit(-1); }
+
+	return;
 }
 
 Cell_Definition* find_cell_definition( std::string search_string )
@@ -2104,8 +2126,12 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 		
 		// but recover the name and ID (type)
 		pCD->name = cd_node.attribute("name").value();
-		pCD->type = cd_node.attribute("ID").as_int(); 
-	} 
+		pCD->type = cd_node.attribute("ID").as_int();
+	}
+
+	// record the inheritance (set after the copy above, which would carry over the parent's own values)
+	pCD->parent_name = ( pParent != NULL ) ? pParent->name : "";
+	pCD->parent_type_specified = ( pParent != NULL && !use_default_as_parent_without_specifying );
 
 	/* bugfix on April 24, 2022 */ 
 	// If we copied from cell_defaults and also wrote 
@@ -3253,12 +3279,23 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 
 	// set up custom data 
 	node = cd_node.child( "custom_data" );
-	pugi::xml_node node1 = node.first_child(); 
+	pugi::xml_node node1 = node.first_child();
+	std::set<std::string> names_in_this_block;
 	while( node1 )
 	{
-		// name of teh custom data 
-		std::string name = xml_get_my_name( node1 ); 
-		
+		// name of the custom data
+		std::string name = xml_get_my_name( node1 );
+
+		// a repeated name would silently overwrite the earlier value (or, if one is a scalar
+		// and the other a vector, create two variables with the same name)
+		if( names_in_this_block.count( name ) )
+		{
+			std::cout << "ERROR: <custom_data> of cell definition \"" << pCD->name << "\" lists \""
+				<< name << "\" more than once. Each variable name may appear only once." << std::endl << std::endl;
+			exit(-1);
+		}
+		names_in_this_block.insert( name );
+
 		// units 
 		std::string units = node1.attribute( "units").value(); 		
 		std::vector<double> values; // ( length, 0.0 ); 
@@ -3267,8 +3304,16 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 		bool conserved = node1.attribute( "conserved").as_bool(); 
 
 		// get value(s)
-		std::string str_values = xml_get_my_string_value( node1 ); 
-		csv_to_vector( str_values.c_str() , values ); 
+		std::string str_values = xml_get_my_string_value( node1 );
+		// an empty value would become a zero-length vector variable (and csv_to_vector does not
+		// handle text without any number), so require at least one number
+		if( str_values.find_first_of( "0123456789" ) == std::string::npos )
+		{
+			std::cout << "ERROR: <custom_data> variable \"" << name << "\" of cell definition \""
+				<< pCD->name << "\" has no value. Give it a number (or a comma-separated list for a vector)." << std::endl;
+			exit(-1);
+		}
+		csv_to_vector( str_values.c_str() , values );
 		
 		// add variable if cell defaults  
 		// if the custom data is not yet found, add it 
@@ -3310,9 +3355,151 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 	return pCD;
 }
 
+// The custom_data layout of one cell definition: its scalar variable names and its vector
+// variable names and lengths, in order. The .mat output uses the first cell's layout for every
+// cell, so every cell definition must have exactly the same layout.
+struct Custom_Data_Layout
+{
+	std::string cell_definition_name;
+	std::vector<std::string> scalar_names;
+	std::vector<std::string> vector_names;
+	std::vector<int> vector_lengths;
+};
+
+static Custom_Data_Layout get_custom_data_layout( Cell_Definition* pCD )
+{
+	Custom_Data_Layout layout;
+	layout.cell_definition_name = pCD->name;
+	for( int k = 0 ; k < pCD->custom_data.variables.size() ; k++ )
+	{ layout.scalar_names.push_back( pCD->custom_data.variables[k].name ); }
+	for( int k = 0 ; k < pCD->custom_data.vector_variables.size() ; k++ )
+	{
+		layout.vector_names.push_back( pCD->custom_data.vector_variables[k].name );
+		layout.vector_lengths.push_back( pCD->custom_data.vector_variables[k].value.size() );
+	}
+	return layout;
+}
+
+// "name" for a scalar, "name (vector of length L)" for a vector
+static std::string describe_custom_data_variable( const Custom_Data_Layout& layout, const std::string& name )
+{
+	for( int k = 0 ; k < layout.vector_names.size() ; k++ )
+	{
+		if( layout.vector_names[k] == name )
+		{ return name + " (vector of length " + std::to_string( layout.vector_lengths[k] ) + ")"; }
+	}
+	return name;
+}
+
+static std::string join_names( const std::vector<std::string>& names )
+{
+	std::string out;
+	for( int k = 0 ; k < names.size() ; k++ )
+	{ out += ( k > 0 ? ", " : "" ) + names[k]; }
+	return out;
+}
+
+// Return the problems with one cell definition's layout compared to the reference layout
+// (pass the reference as both arguments to check it on its own).
+static std::vector<std::string> compare_custom_data_layouts( const Custom_Data_Layout& reference, const Custom_Data_Layout& layout )
+{
+	std::vector<std::string> problems;
+
+	// a name used for both a scalar and a vector variable
+	std::set<std::string> scalars( layout.scalar_names.begin() , layout.scalar_names.end() );
+	for( int k = 0 ; k < layout.vector_names.size() ; k++ )
+	{
+		if( scalars.count( layout.vector_names[k] ) )
+		{ problems.push_back( "both a scalar and a vector: " + layout.vector_names[k] ); }
+	}
+	if( &reference == &layout )
+	{ return problems; }
+
+	// missing, extra, and scalar/vector or vector length differences (by description)
+	std::vector<std::string> ref_all = reference.scalar_names;
+	ref_all.insert( ref_all.end() , reference.vector_names.begin() , reference.vector_names.end() );
+	std::vector<std::string> all = layout.scalar_names;
+	all.insert( all.end() , layout.vector_names.begin() , layout.vector_names.end() );
+	std::set<std::string> ref_set( ref_all.begin() , ref_all.end() );
+	std::set<std::string> set( all.begin() , all.end() );
+
+	for( const std::string& name : ref_set )
+	{
+		if( set.count( name ) == 0 )
+		{ problems.push_back( "missing: " + describe_custom_data_variable( reference, name ) ); }
+		else
+		{
+			std::string ref_desc = describe_custom_data_variable( reference, name );
+			std::string desc = describe_custom_data_variable( layout, name );
+			if( ref_desc != desc )
+			{ problems.push_back( "differs: " + desc + " here, but " + ref_desc + " in the first cell definition" ); }
+		}
+	}
+	for( const std::string& name : set )
+	{
+		if( ref_set.count( name ) == 0 )
+		{ problems.push_back( "extra:   " + describe_custom_data_variable( layout, name ) ); }
+	}
+
+	// same variables, but in a different order: the output would put values under the wrong names
+	if( problems.empty() && layout.scalar_names != reference.scalar_names )
+	{ problems.push_back( "different order: " + join_names( layout.scalar_names ) + " (first cell definition: " + join_names( reference.scalar_names ) + ")" ); }
+	if( problems.empty() && layout.vector_names != reference.vector_names )
+	{ problems.push_back( "different vector order: " + join_names( layout.vector_names ) + " (first cell definition: " + join_names( reference.vector_names ) + ")" ); }
+
+	return problems;
+}
+
+// Compare each cell definition's custom_data layout against the first, print any problems,
+// and return true if they all match.
+static bool report_custom_data_mismatches( const std::vector<Custom_Data_Layout>& layouts )
+{
+	if( layouts.empty() )
+	{ return true; }
+
+	const Custom_Data_Layout& reference = layouts[0];
+
+	bool valid = true;
+	for( int n = 0 ; n < layouts.size() ; n++ )
+	{
+		std::vector<std::string> problems = compare_custom_data_layouts( reference, layouts[n] );
+		if( problems.empty() )
+		{ continue; }
+
+		if( valid )
+		{
+			std::cout << std::endl << "ERROR: Every <cell_definition> must end up with the same <custom_data> variables" << std::endl
+					  << "       (same names, each a scalar or a vector of the same length, in the same order)." << std::endl
+					  << "       Comparing each cell definition's variables (its own plus those inherited from its parent)" << std::endl
+					  << "       against the first cell definition (\"" << reference.cell_definition_name << "\"):" << std::endl;
+		}
+		valid = false;
+
+		std::cout << "  cell definition \"" << layouts[n].cell_definition_name << "\":" << std::endl;
+		for( int k = 0 ; k < problems.size() ; k++ )
+		{ std::cout << "    " << problems[k] << std::endl; }
+	}
+
+	if( !valid )
+	{
+		std::cout << "\n    Define every custom_data variable in the first (ID=\"0\") cell definition." << std::endl;
+		std::cout << "    All other cell definitions will inherit those same custom data variables and initial values." << std::endl;
+		std::cout << "    If you need to change the initial values in other cell definitions, do so in each of them."  << std::endl << std::endl;
+	}
+	return valid;
+}
+
+bool validate_inherited_custom_data_variable_names( void )
+{
+	std::vector<Custom_Data_Layout> layouts;
+	for( int n = 0 ; n < cell_definitions_by_index.size() ; n++ )
+	{ layouts.push_back( get_custom_data_layout( cell_definitions_by_index[n] ) ); }
+	return report_custom_data_mismatches( layouts );
+}
+
 void initialize_cell_definitions_from_pugixml( pugi::xml_node root )
 {
-	pugi::xml_node node_options; 
+	pugi::xml_node node_options;
 	
 	node_options = xml_find_node( root , "options" ); 
 	if( node_options )
