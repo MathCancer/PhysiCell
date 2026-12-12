@@ -1,4 +1,4 @@
-This config files (.xml) here are primarily used for testing the validity of <custom_data>.
+The config files (.xml) here are primarily used for testing the validity of <custom_data>.
 It is required to test against the `template` project executable.
 The basic format should be:
 
