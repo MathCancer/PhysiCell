@@ -117,7 +117,7 @@ We are grateful for contributions by Vincent Noël, Randy Heiland, Daniel Bergma
 
 **NOTE 1:** MacOS users need to define a PHYSICELL_CPP environment variable to specify their OpenMP-enabled g++. See the [macOS setup guide](https://github.com/PhysiCell-Training/install_guides/blob/main/macos/README.md) for details.
 
-**NOTE 2:** Windows users need to follow an updated (from v1.8) MinGW64 installation procedure. This will install an updated version of g++, plus libraries that are needed for some of the intracellular models. See the [Windows setup guide](https://github.com/PhysiCell-Training/install_guides/blob/main/windows/README.md) for details.
+**NOTE 2:** Windows users need an OpenMP-enabled g++ compiler and a compatible build shell. See the [Windows setup guide](https://github.com/PhysiCell-Training/install_guides/blob/main/windows/README.md) for base simulator setup. Intracellular models may require additional libraries and toolchain-specific installation steps; follow the documentation for the chosen model.
 
 ### Major new features and changes in the 1.14.z versions
 #### 1.14.2
