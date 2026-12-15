@@ -3,6 +3,10 @@
  <save><full_data><enable ...>. It sets up a microenvironment and a few cells
  (with regular and spring attachments), then writes two full saves so that
  both the "create the XML DOM" and "update the XML DOM" paths are exercised.
+ The config is copied to the output folder, as a PhysiCell project does.
+
+ Built with ADDON_PHYSIBOSS (full_save_options_physiboss), the cells get the
+ MaBoSS model of their cell definition, and their boolean states are saved.
 
  Usage: ./full_save_options <config.xml>
 */
@@ -25,6 +29,7 @@ int main( int argc, char* argv[] )
 	}
 	if( !load_PhysiCell_config_file( argv[1] ) )
 	{ return 1; }
+	copy_file_to_output( argv[1] );
 
 	omp_set_num_threads( 1 );
 
