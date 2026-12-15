@@ -686,6 +686,13 @@ Cell* Cell::divide( )
 	if( this->functions.cell_division_function )
 	{ this->functions.cell_division_function( this, child); }
 
+	// the division can place the parent or the daughter outside the domain
+	// (after the division function, so it cannot attach anything to an isolated cell)
+	if( is_out_of_domain )
+	{ isolate_from_domain(); }
+	if( child->is_out_of_domain )
+	{ child->isolate_from_domain(); }
+
 	return child;
 }
 
