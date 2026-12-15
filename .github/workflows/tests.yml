@@ -68,7 +68,7 @@ jobs:
         python beta/test_diff_svg.py ${{ matrix.projects.output_folder }} tests/cases/output_${{ matrix.projects.project }}
 
 
-  full_save_options:
+  unit_tests:
     strategy:
       fail-fast: false
       matrix:
@@ -78,8 +78,12 @@ jobs:
           {name: "MacOS 14 (M1)", os: "macos-14", shell: "bash", compiler: "g++-14"},
           {name: "Windows", os: "windows-latest", shell: "msys2", compiler: "g++"},
         ]
+        tests: [
+          {name: "full save options", test: "full_save_options"},
+        ]
+        
 
-    name: Testing full save options on ${{ matrix.os.name }}
+    name: Testing ${{ matrix.tests.name }} on ${{ matrix.os.name }}
 
     runs-on: ${{ matrix.os.os }}
 
@@ -96,10 +100,10 @@ jobs:
         update: true
         install: mingw-w64-x86_64-binutils mingw-w64-x86_64-gcc mingw-w64-x86_64-headers-git mingw-w64-x86_64-gcc-libs mingw-w64-x86_64-libwinpthread-git make mingw-w64-x86_64-python
 
-    - name: Build the full save options driver
+    - name: Build the test
       run: |
-        make -C tests/full_save_options PHYSICELL_CPP=${{ matrix.os.compiler }}
+        make -C unit_tests/${{ matrix.tests.test }} PHYSICELL_CPP=${{ matrix.os.compiler }}
 
-    - name: Run the full save options test
+    - name: Run the test
       run: |
-        python tests/full_save_options/test_full_save_options.py
+        python unit_tests/${{ matrix.tests.test }}/test.py
