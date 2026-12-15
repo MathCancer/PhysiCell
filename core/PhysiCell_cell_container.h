@@ -109,6 +109,8 @@ class Cell_Container : public BioFVM::Agent_Container
 
 	void register_agent( Cell* agent );
 	void add_agent_to_outer_voxel(Cell* agent);
+	// delete the cells that left the domain (already isolated, see Cell::isolate_from_domain)
+	void remove_out_of_domain_cells( void );
 	void remove_agent(Cell* agent );
 	void remove_agent_from_voxel(Cell* agent, int voxel_index);
 	void add_agent_to_voxel(Cell* agent, int voxel_index);
