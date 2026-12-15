@@ -39,8 +39,8 @@ jobs:
           {"os": "windows-latest", "c_compiler": "cl", "cpp_compiler": "cl", "build_physiboss": "ON"},
           {"os": "ubuntu-latest", "c_compiler": "gcc", "cpp_compiler": "g++", "build_physiboss": "ON"},
           {"os": "ubuntu-latest", "c_compiler": "clang", "cpp_compiler": "clang++", "build_physiboss": "ON"},
-          {"os": "macos-latest", "c_compiler": "gcc-15", "cpp_compiler": "g++-15", "build_physiboss": "ON"},
-          # {"os": "macos-latest", "c_compiler": "cc", "cpp_compiler": "c++", "build_physiboss": "ON"},
+          {"os": "macos-15-intel", "c_compiler": "gcc-15", "cpp_compiler": "g++-15", "build_physiboss": "ON"},
+          {"os": "macos-15", "c_compiler": "gcc-15", "cpp_compiler": "g++-15", "build_physiboss": "ON"},
         ]
         exclude:
           - { projects: { use_physiboss: true }, platform: { build_physiboss: "OFF" } }

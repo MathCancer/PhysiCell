@@ -177,17 +177,17 @@ jobs:
           {short_name: "episode", project: "episode-sample", name: "PhysiCell Episode", binary: "project", extra_run: ""},
         ]
     
-    runs-on: macos-14
+    runs-on: macos-15
 
     steps:
     - uses: actions/checkout@v4
 
     - name: Install dependencies
       run : |
-        if ! brew list gcc@14 &>/dev/null; then
-          brew install gcc@14
+        if ! brew list gcc@15 &>/dev/null; then
+          brew install gcc@15
         else
-          echo "gcc@14 is already installed."
+          echo "gcc@15 is already installed."
         fi
       
     - name: Build ${{ matrix.projects.name }} project
@@ -196,7 +196,7 @@ jobs:
         make ${{ matrix.projects.project }}
         make clean
         ${{ matrix.projects.extra_run }}
-        make PHYSICELL_CPP=g++-14 static
+        make PHYSICELL_CPP=g++-15 static
         cp ${{ matrix.projects.binary }} ${{ matrix.projects.short_name }}_macos_arm
    
     - name: Caching produced project binary 

@@ -36,14 +36,14 @@ jobs:
             c_compiler: clang
             cpp_compiler: clang++
             build_physiboss: "ON"
-          - os: macos-latest
+          - os: macos-15-intel
             c_compiler: gcc-15
             cpp_compiler: g++-15
             build_physiboss: "ON"
-          # - os: macos-latest
-          #   c_compiler: cc
-          #   cpp_compiler: c++
-          #   build_physiboss: "ON"
+          - os: macos-15
+            c_compiler: gcc-15
+            cpp_compiler: g++-15
+            build_physiboss: "ON"
 
     steps:
     - uses: actions/checkout@v4
