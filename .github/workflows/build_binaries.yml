@@ -5,7 +5,10 @@ on:
   pull_request:
   release:
     types: [published]
-    
+
+permissions:
+  contents: write
+
 jobs:
          
   ubuntu:
@@ -44,15 +47,12 @@ jobs:
         rm -fr config/PhysiCell_settings-backup.xml
         tar -zcvf ${{ matrix.projects.short_name }}-linux.tar.gz ${{ matrix.projects.binary }} Makefile main.cpp config/ custom_modules/
          
-    - uses: actions/upload-release-asset@v1
+    - name: Upload ${{ matrix.projects.short_name }}-linux.tar.gz to the release
       if: github.event_name == 'release'
       env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        upload_url: ${{ github.event.release.upload_url }}
-        asset_name: ${{ matrix.projects.short_name }}-linux.tar.gz
-        asset_path: ${{ github.workspace }}/${{ matrix.projects.short_name }}-linux.tar.gz
-        asset_content_type: application/gzip   
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        gh release upload ${{ github.event.release.tag_name }} ${{ matrix.projects.short_name }}-linux.tar.gz --repo ${{ github.repository }} --clobber
         
         
   windows:
@@ -101,15 +101,13 @@ jobs:
         rm -fr config/PhysiCell_settings-backup.xml
         tar -zcvf ${{ matrix.projects.short_name }}-win.tar.gz ${{ matrix.projects.binary }}.exe *.dll Makefile main.cpp config/ custom_modules/
         
-    - uses: actions/upload-release-asset@v1
+    - name: Upload ${{ matrix.projects.short_name }}-win.tar.gz to the release
       if: github.event_name == 'release'
+      shell: bash
       env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        upload_url: ${{ github.event.release.upload_url }}
-        asset_name: ${{ matrix.projects.short_name }}-win.tar.gz
-        asset_path: ${{ github.workspace }}\${{ matrix.projects.short_name }}-win.tar.gz
-        asset_content_type: application/gzip
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        gh release upload ${{ github.event.release.tag_name }} ${{ matrix.projects.short_name }}-win.tar.gz --repo ${{ github.repository }} --clobber
         
   
   macos_step0a:
@@ -262,12 +260,9 @@ jobs:
         rm -fr config/PhysiCell_settings-backup.xml
         tar -zcvf ${{ matrix.projects.short_name }}-macos.tar.gz ${{ matrix.projects.binary }} Makefile main.cpp config/ custom_modules/
         
-    - uses: actions/upload-release-asset@v1
+    - name: Upload ${{ matrix.projects.short_name }}-macos.tar.gz to the release
       if: github.event_name == 'release'
       env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        upload_url: ${{ github.event.release.upload_url }}
-        asset_name: ${{ matrix.projects.short_name }}-macos.tar.gz
-        asset_path: ${{ github.workspace }}/${{ matrix.projects.short_name }}-macos.tar.gz
-        asset_content_type: application/gzip
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        gh release upload ${{ github.event.release.tag_name }} ${{ matrix.projects.short_name }}-macos.tar.gz --repo ${{ github.repository }} --clobber
