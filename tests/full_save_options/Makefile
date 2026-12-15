@@ -36,6 +36,6 @@ obj:
 	mkdir -p obj
 
 clean:
-	rm -rf obj $(PROGRAM_NAME) *.d
+	rm -rf obj $(PROGRAM_NAME) $(PROGRAM_NAME).exe *.d
 
 -include $(OBJECTS:.o=.d)

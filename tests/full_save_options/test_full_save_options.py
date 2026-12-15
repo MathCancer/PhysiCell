@@ -35,6 +35,10 @@ except ImportError:
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE_CONFIG = os.path.join(HERE, "..", "..", "sample_projects", "template", "config", "PhysiCell_settings.xml")
 DRIVER = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "full_save_options")
+if not os.path.exists(DRIVER) and os.path.exists(DRIVER + ".exe"):
+    DRIVER += ".exe"
+# the driver runs from the output folder
+DRIVER = os.path.abspath(DRIVER)
 
 CUSTOM = "cellular_information/cell_populations/cell_population/custom"
 
