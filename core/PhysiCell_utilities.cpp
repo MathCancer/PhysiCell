@@ -137,7 +137,16 @@ void SeedRandom( unsigned int input )
 void SeedRandom( void )
 { 
 	std::random_device rd;
-	physicell_random_seed = rd();
+	std::uint64_t clock_ticks = static_cast<std::uint64_t>( std::chrono::high_resolution_clock::now().time_since_epoch().count() );
+	std::seed_seq seq{
+		rd(),
+		rd(),
+		static_cast<std::uint32_t>( clock_ticks ),
+		static_cast<std::uint32_t>( clock_ticks >> 32 )
+	};
+	std::uint32_t seed = 0;
+	seq.generate( &seed, &seed + 1 );
+	physicell_random_seed = static_cast<unsigned int>( seed );
 	return setup_rng();
 }
 
