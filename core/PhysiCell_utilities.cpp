@@ -136,7 +136,8 @@ void SeedRandom( unsigned int input )
 
 void SeedRandom( void )
 { 
-	physicell_random_seed = std::chrono::system_clock::now().time_since_epoch().count();
+	std::random_device rd;
+	physicell_random_seed = rd();
 	return setup_rng();
 }
 
