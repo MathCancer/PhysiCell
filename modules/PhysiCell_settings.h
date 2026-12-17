@@ -139,6 +139,7 @@ class PhysiCell_Settings
 	PhysiCell_Settings();
 	
 	void read_from_pugixml( void ); 
+	void xml_sanity_check( void ); 
 };
 
 bool create_directories(const std::string &path);
