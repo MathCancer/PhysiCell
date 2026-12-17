@@ -51,7 +51,11 @@ class MaBoSSIntracellular : public PhysiCell::Intracellular {
 	MaBoSSIntracellular(MaBoSSIntracellular* copy);
 	
 	Intracellular* clone() {
-		return static_cast<Intracellular*>(new MaBoSSIntracellular(this));
+		MaBoSSIntracellular* clone = new MaBoSSIntracellular(this);
+		// draw the initial state and schedule the first update, so callers get a model ready to simulate
+		if (clone->maboss.has_init())
+			clone->start();
+		return static_cast<Intracellular*>(clone);
 	}
 	Intracellular* getIntracellularModel() {
 		return static_cast<Intracellular*>(this);

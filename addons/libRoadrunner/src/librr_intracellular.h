@@ -94,6 +94,7 @@ class RoadRunnerIntracellular : public PhysiCell::Intracellular
 	Intracellular* clone()
     {
 		RoadRunnerIntracellular* clone = new RoadRunnerIntracellular(this);
+		clone->start(); // a RoadRunner instance cannot be copied, so the clone creates its own
 		return static_cast<Intracellular*>(clone);
 	}
 

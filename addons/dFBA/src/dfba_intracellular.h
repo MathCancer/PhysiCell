@@ -59,6 +59,7 @@ class dFBAIntracellular : public PhysiCell::Intracellular
 		dFBAIntracellular* clone = new dFBAIntracellular(this);
 		clone->sbml_filename = this->sbml_filename;
 		clone->substrate_exchanges = this->substrate_exchanges;
+		clone->start();
 		return static_cast<Intracellular*>(clone);
 	}
 
