@@ -31,6 +31,7 @@ MaBoSSIntracellular::MaBoSSIntracellular(MaBoSSIntracellular* copy)
 	time_tick = copy->time_tick;
 	scaling = copy->scaling;
 	time_stochasticity = copy->time_stochasticity;
+	start_time = copy->start_time;
 	inherit_state = copy->inherit_state;
 	inherit_nodes = copy->inherit_nodes;
 	initial_values = copy->initial_values;
