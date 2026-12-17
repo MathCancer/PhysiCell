@@ -47,6 +47,7 @@ from the PhysiCell root directory. See a script's header for usage.
 | `check_custom_data.py` | Checks that every `<cell_definition>` in a model .xml ends up with the same set of `<custom_data>` variable names; uses the same rule as PhysiCell's startup check. |
 | `check_custom_data_samples.py` | Runs the `check_custom_data.py` check on every `sample_projects/*/config/PhysiCell_settings.xml` and summarizes the results. |
 | `check_schema_samples.py` | Validates the sample projects' config .xml files against `schema.xsd` using `xmllint` and summarizes the errors. |
+| `add_missing_custom_data.py` | Adds to the first cell definition's `<custom_data>` every variable that only other cell definitions define (dry run unless `--apply`; edits in place). |
 | `compare_user_parameters.py` | Compares the `<user_parameters>` of two .xml files: parameters in only one file, and differing values, types or units. |
 | `xml_hier2flat.py` | Converts a model whose cell definitions inherit (`parent_type`) into one where every cell definition is complete and explicit; also checks the `<custom_data>` variables after inheritance. |
 | `schema.xsd` | XML Schema for `PhysiCell_settings.xml` files; use with `xmllint --noout --schema beta/schema.xsd <file>.xml`. |
