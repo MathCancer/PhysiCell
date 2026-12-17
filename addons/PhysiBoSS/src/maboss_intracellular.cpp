@@ -31,6 +31,7 @@ MaBoSSIntracellular::MaBoSSIntracellular(MaBoSSIntracellular* copy)
 	time_tick = copy->time_tick;
 	scaling = copy->scaling;
 	time_stochasticity = copy->time_stochasticity;
+	start_time = copy->start_time;
 	inherit_state = copy->inherit_state;
 	inherit_nodes = copy->inherit_nodes;
 	initial_values = copy->initial_values;
@@ -50,7 +51,6 @@ MaBoSSIntracellular::MaBoSSIntracellular(MaBoSSIntracellular* copy)
 		maboss.set_discrete_time(copy->discrete_time, copy->time_tick);
 		maboss.set_scaling(copy->scaling);
 		maboss.set_time_stochasticity(copy->time_stochasticity);
-		maboss.restart_node_values();
 		indicesOfInputs.clear();
 		for (const auto& input: listOfInputs) {
 			indicesOfInputs.push_back(PhysiCell::find_signal_index(input.second.physicell_name));

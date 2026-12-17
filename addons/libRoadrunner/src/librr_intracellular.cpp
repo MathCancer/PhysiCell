@@ -523,6 +523,16 @@ RoadRunnerIntracellular::RoadRunnerIntracellular(RoadRunnerIntracellular* copy)
     input_mappings = copy->input_mappings;
     output_mappings = copy->output_mappings;
     mappings_initialized = copy->mappings_initialized;
+	// rrHandle and result are left at their in-class initializers; a RoadRunner instance
+	// cannot be copied, so clone() calls start() to create this one's own.
+}
+
+RoadRunnerIntracellular::~RoadRunnerIntracellular()
+{
+	if (rrHandle) 
+        rrc::freeRRInstance(rrHandle);
+    
+	if (result) rrc::freeRRCData( result );
 }
 
 void RoadRunnerIntracellular::initialize_intracellular_from_pugixml(pugi::xml_node& node)
@@ -598,7 +608,11 @@ void RoadRunnerIntracellular::start()
 {
     // called when a new cell is created; creates the unique 'rrHandle'
     rrc::RRVectorPtr vptr;
-
+    
+    // free the previous instance if it exists, then create a new one
+    if (rrHandle) 
+        rrc::freeRRInstance(rrHandle);
+    
     rrHandle = createRRInstance();
 
     if ( !rrc::loadSBML(rrHandle, (sbml_filename).c_str() ) )
@@ -626,8 +640,6 @@ void RoadRunnerIntracellular::start()
     vptr = rrc::getFloatingSpeciesConcentrations(rrHandle);
     
     rrc::freeVector(vptr);
-
-	initialize_mappings();
 }
 
 bool RoadRunnerIntracellular::need_update()
@@ -637,6 +649,14 @@ bool RoadRunnerIntracellular::need_update()
 
 void RoadRunnerIntracellular::update(PhysiCell::Cell* pCell, PhysiCell::Phenotype& phenotype, double dt)
 {
+    // not in start(): clone() calls start() while cell definitions are still being parsed,
+    // before the signal and behavior dictionaries the mappings are resolved against exist.
+    // The mappings are shared between clones and this runs in a parallel loop, hence critical.
+    if (!mappings_initialized)
+    {
+        #pragma omp critical(librr_initialize_mappings)
+        initialize_mappings();
+    }
     pre_update(pCell);
     // update the intracellular model
     static double start_time = 0.0;
@@ -708,25 +728,53 @@ RoadRunnerMapping* RoadRunnerIntracellular::find_output_mapping(std::string phys
     return nullptr;
 }
 
+// Fatal, like the setup-time check in validate_SBML_species(): there is no value to return
+// and nothing sensible to write, so continuing would feed a fabricated number into the model.
+static void librr_unknown_species_fatal(const std::string& species_name, const char* caller)
+{
+    std::cerr << std::endl
+              << "ERROR: " << caller << "() was asked for the SBML species \"" << species_name
+              << "\", which is not present in this model." << std::endl
+              << "       Check the spelling against the species in the SBML file." << std::endl
+              << std::endl;
+    exit(-1);
+}
+
 double RoadRunnerIntracellular::get_parameter_value(std::string param_name)
 {
     rrc::RRVectorPtr vptr;
 
-    vptr = rrc::getFloatingSpeciesConcentrations(this->rrHandle);
+    // find(), not operator[]: the inserting form silently yields column 0 for an unknown
+    // species, so a typo reads a different species than the caller named, and a read
+    // mutates the map.
+    std::map<std::string,int>::const_iterator it = species_result_column_index.find( param_name );
+    if( it == species_result_column_index.end() )
+    {
+        librr_unknown_species_fatal( param_name, __FUNCTION__ );
+    }
 
-    int offset = species_result_column_index[param_name];
+    vptr = rrc::getFloatingSpeciesConcentrations(this->rrHandle);
+    int offset = it->second;
     double res = vptr->Data[offset];
     rrc::freeVector(vptr);
     return res;
 }
-	
+
 // rwh: might consider doing a multi-[species_name, value] "set" method
 void RoadRunnerIntracellular::set_parameter_value(std::string species_name, double value)
 {
     rrc::RRVectorPtr vptr;
 
+    // see get_parameter_value(): operator[] would silently write column 0 for an unknown
+    // species, i.e. corrupt a different species than the caller named.
+    std::map<std::string,int>::const_iterator it = species_result_column_index.find( species_name );
+    if( it == species_result_column_index.end() )
+    {
+        librr_unknown_species_fatal( species_name, __FUNCTION__ );
+    }
+
     vptr = rrc::getFloatingSpeciesConcentrations(this->rrHandle);
-    int idx = species_result_column_index[species_name];
+    int idx = it->second;
     vptr->Data[idx] = value;
     rrc::setFloatingSpeciesConcentrations(this->rrHandle, vptr);
     rrc::freeVector(vptr);
@@ -785,7 +833,9 @@ void validate_cycle_mappings(std::vector<RoadRunnerMapping*> mappings, int num_o
 
 int RoadRunnerIntracellular::validate_SBML_species()
 {
-    // reading SBML
+    // reading SBML; a cell definition copied from its parent already holds a started instance
+    if (rrHandle)
+        rrc::freeRRInstance(rrHandle);
     rrHandle = createRRInstance();
     if ( !rrc::loadSBML(rrHandle, (sbml_filename).c_str() ) )
     {
