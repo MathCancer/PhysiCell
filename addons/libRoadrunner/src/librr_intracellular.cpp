@@ -604,7 +604,9 @@ void RoadRunnerIntracellular::start()
 {
     // called when a new cell is created; creates the unique 'rrHandle'
     rrc::RRVectorPtr vptr;
-
+    
+    // free the previous instance if it exists, then create a new one
+    freeRRInstance(rrHandle);
     rrHandle = createRRInstance();
 
     if ( !rrc::loadSBML(rrHandle, (sbml_filename).c_str() ) )
