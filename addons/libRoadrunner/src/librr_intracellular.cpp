@@ -525,6 +525,12 @@ RoadRunnerIntracellular::RoadRunnerIntracellular(RoadRunnerIntracellular* copy)
     mappings_initialized = copy->mappings_initialized;
 }
 
+RoadRunnerIntracellular::~RoadRunnerIntracellular()
+{
+	rrc::freeRRInstance( rrHandle );
+	rrc::freeRRCData( result );
+}
+
 void RoadRunnerIntracellular::initialize_intracellular_from_pugixml(pugi::xml_node& node)
 {
 	pugi::xml_node node_sbml = node.child( "sbml_filename" );
@@ -626,8 +632,6 @@ void RoadRunnerIntracellular::start()
     vptr = rrc::getFloatingSpeciesConcentrations(rrHandle);
     
     rrc::freeVector(vptr);
-
-	initialize_mappings();
 }
 
 bool RoadRunnerIntracellular::need_update()
@@ -637,6 +641,14 @@ bool RoadRunnerIntracellular::need_update()
 
 void RoadRunnerIntracellular::update(PhysiCell::Cell* pCell, PhysiCell::Phenotype& phenotype, double dt)
 {
+    // not in start(): clone() calls start() while cell definitions are still being parsed,
+    // before the signal and behavior dictionaries the mappings are resolved against exist.
+    // The mappings are shared between clones and this runs in a parallel loop, hence critical.
+    if (!mappings_initialized)
+    {
+        #pragma omp critical(librr_initialize_mappings)
+        initialize_mappings();
+    }
     pre_update(pCell);
     // update the intracellular model
     static double start_time = 0.0;
@@ -785,7 +797,9 @@ void validate_cycle_mappings(std::vector<RoadRunnerMapping*> mappings, int num_o
 
 int RoadRunnerIntracellular::validate_SBML_species()
 {
-    // reading SBML
+    // reading SBML; a cell definition copied from its parent already holds a started instance
+    if (rrHandle)
+        rrc::freeRRInstance(rrHandle);
     rrHandle = createRRInstance();
     if ( !rrc::loadSBML(rrHandle, (sbml_filename).c_str() ) )
     {
