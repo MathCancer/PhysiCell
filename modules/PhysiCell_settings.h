@@ -135,6 +135,9 @@ class PhysiCell_Settings
 	double intracellular_save_interval = 60; 
 	bool enable_intracellular_saves = false; 
 
+    // <options>
+	double mechanics_voxel_size = 30.0; 
+
 	// cell rules option
 	bool rules_enabled = false; 
 	std::string rules_protocol = "Cell Behavior Hypothesis Grammar (CBHG)"; 
@@ -143,6 +146,7 @@ class PhysiCell_Settings
 	PhysiCell_Settings();
 	
 	void read_from_pugixml( void ); 
+	void xml_sanity_check( void ); 
 };
 
 bool create_directories(const std::string &path);

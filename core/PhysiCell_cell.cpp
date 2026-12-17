@@ -3561,6 +3561,9 @@ void initialize_cell_definitions_from_pugixml( pugi::xml_node root )
 //	build_cell_definitions_maps(); 
 //	display_cell_definitions( std::cout ); 
 	
+	// settings and cell definitions are now parsed, so check them for questionable values 
+	PhysiCell_settings.xml_sanity_check(); 
+
 	return; 
 }	
 

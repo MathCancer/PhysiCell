@@ -44,11 +44,13 @@
 		</legacy_data>
 	</save>
 	
-	<options>
-		<legacy_random_points_on_sphere_in_divide>false</legacy_random_points_on_sphere_in_divide>
+  <options>
+    <legacy_random_points_on_sphere_in_divide>false</legacy_random_points_on_sphere_in_divide>
     <virtual_wall_at_domain_edge>true</virtual_wall_at_domain_edge>
     <disable_automated_spring_adhesions>true</disable_automated_spring_adhesions>
-	</options>		
+    <random_seed>0</random_seed>
+    <mechanics_voxel_size>30</mechanics_voxel_size>
+  </options>	
 
 	<microenvironment_setup>
 	
@@ -152,7 +154,6 @@
               </chemotaxis>
             </options>
           </motility>
-
           <secretion>
             <substrate name="nutrient">
               <secretion_rate units="1/min">0.0</secretion_rate>
@@ -161,7 +162,6 @@
               <net_export_rate units="total substrate/min">0.0</net_export_rate>
             </substrate>
             </secretion>
-
           </phenotype>
         <custom_data>
           <fibre_degradation units="none" description="flag for fibre degradation">1.0</fibre_degradation>

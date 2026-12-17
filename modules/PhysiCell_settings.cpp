@@ -72,6 +72,7 @@
 #endif
  
 #include <sys/stat.h>
+#include <fstream>
 #include "./PhysiCell_settings.h"
 #include "../core/PhysiCell_cell.h"
 
@@ -154,6 +155,9 @@ PhysiCell_Settings::PhysiCell_Settings()
 
 	intracellular_save_interval = 60;  
 	enable_intracellular_saves = false; 
+
+	// <options>
+    mechanics_voxel_size = 30.0;
 	
 	// parallel options 
 	
@@ -319,6 +323,27 @@ void PhysiCell_Settings::read_from_pugixml( void )
 			SeedRandom(seed);
 		}
 
+		double mechanics_voxel_size_val;
+        pugi::xml_node mechanics_voxel_size_node = xml_find_node(node_options, "mechanics_voxel_size");
+		if (mechanics_voxel_size_node)
+		{ 
+            mechanics_voxel_size_val = xml_get_my_double_value(mechanics_voxel_size_node ); 
+            if (mechanics_voxel_size_val > 0.0)
+            {
+                PhysiCell_settings.mechanics_voxel_size = mechanics_voxel_size_val;  // Update global value
+                std::cout << "Setting PhysiCell_settings.mechanics_voxel_size = " << PhysiCell_settings.mechanics_voxel_size << std::endl;
+            }
+            else
+            {
+                std::cout << "XML Error: mechanics_voxel_size must be > 0. Leaving at default value= " << mechanics_voxel_size << std::endl;
+            }
+        }
+		else
+		{
+			std::cout << "mechanics_voxel_size not found in XML <options>, leaving at default value= " << mechanics_voxel_size << std::endl;
+		}
+
+
 		// other options can go here, eventually
 	}
 
@@ -355,6 +380,42 @@ void PhysiCell_Settings::read_from_pugixml( void )
 
 	// random seed options 
 	
+	return; 
+}
+
+// Check the parsed settings for questionable values. Called at the end of 
+// initialize_cell_definitions_from_pugixml(), once the cell definitions have been parsed. 
+// Any warnings are written to warnings_xml.txt in the working directory. 
+// The file is overwritten on each run, and is empty if there are no warnings. 
+void PhysiCell_Settings::xml_sanity_check( void )
+{
+	std::ofstream warnings_file( "warnings_xml.txt" ); 
+	if( !warnings_file.is_open() )
+	{
+		std::cout << "Warning: could not open warnings_xml.txt. Skipping XML sanity checks." << std::endl; 
+		return; 
+	}
+
+	// Is the mechanics voxel size much larger than the largest cell type? 
+	double max_radius = 0.0; 
+	std::string max_radius_name; 
+	for( Cell_Definition* pCD : cell_definitions_by_index )
+	{
+		if( pCD->phenotype.geometry.radius > max_radius )
+		{
+			max_radius = pCD->phenotype.geometry.radius; 
+			max_radius_name = pCD->name; 
+		}
+	}
+	if( max_radius > 0.0 && mechanics_voxel_size > 10.0 * max_radius )
+	{
+		warnings_file << "Warning: mechanics_voxel_size (" << mechanics_voxel_size 
+			<< ") is greater than 10 * the radius of the largest cell definition, \"" << max_radius_name 
+			<< "\" (10 * " << max_radius << " = " << 10.0 * max_radius << ")." << std::endl; 
+	}
+
+	warnings_file.close(); 
+	std::cout << "\nXML sanity checks complete. See warnings_xml.txt for details." << std::endl << std::endl;
 	return; 
 }
 
