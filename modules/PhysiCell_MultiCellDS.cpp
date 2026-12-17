@@ -199,7 +199,7 @@ void add_PhysiCell_cells_to_open_xml_pugi_v2( pugi::xml_document& xml_dom, std::
 	// get number of cell types
 	static int n = cell_definition_indices_by_name.size(); // number_of_cell_types
 	// get number of death models 
-	static int nd = (*all_cells)[0]->phenotype.death.rates.size(); // 
+	static int nd = cell_defaults.phenotype.death.rates.size(); // 
 	// get number of custom data 
 	static int nc = 0; // 
 	static int nc_scalar = 0; 
@@ -587,7 +587,7 @@ void add_PhysiCell_cells_to_open_xml_pugi_v2( pugi::xml_document& xml_dom, std::
 			"damage_repair_rate" , "1/min" , 1 ); 
 
 // custom 
-		for( int j=0 ; j < (*all_cells)[0]->custom_data.variables.size(); j++ )
+		for( int j=0 ; j < cell_defaults.custom_data.variables.size(); j++ )
 		{		
 			name = (*all_cells)[0]->custom_data.variables[j].name; 
 			units = (*all_cells)[0]->custom_data.variables[j].units; 
@@ -596,7 +596,7 @@ void add_PhysiCell_cells_to_open_xml_pugi_v2( pugi::xml_document& xml_dom, std::
 		}
 		
 		// custom vector variables 
-		for( int j=0 ; j < (*all_cells)[0]->custom_data.vector_variables.size(); j++ )
+		for( int j=0 ; j < cell_defaults.custom_data.vector_variables.size(); j++ )
 		{
 			name = (*all_cells)[0]->custom_data.vector_variables[j].name; 
 			units = (*all_cells)[0]->custom_data.vector_variables[j].units; 
@@ -818,7 +818,9 @@ void add_PhysiCell_cells_to_open_xml_pugi_v2( pugi::xml_document& xml_dom, std::
  /* state variables to save */ 
 // state
 		// name = "velocity"; 
-		std::fwrite( pCell->velocity.data() , sizeof(double) , 3 , fp ); 
+		// Cell::update_position() zeroes velocity after each position update, so at save time
+		// the most recently computed velocity lives in previous_velocity.
+		std::fwrite( pCell->get_previous_velocity().data() , sizeof(double) , 3 , fp );
 		// name = "pressure"; 
 		std::fwrite( &( pCell->state.simple_pressure ) , sizeof(double) , 1 , fp ); 
 		// name = "number_of_nuclei"; 
@@ -995,11 +997,11 @@ void add_PhysiCell_cells_to_open_xml_pugi_v2( pugi::xml_document& xml_dom, std::
 
 // custom 
 		// custom scalar variables 
-		for( int j=0 ; j < (*all_cells)[0]->custom_data.variables.size(); j++ )
+		for( int j=0 ; j < cell_defaults.custom_data.variables.size(); j++ )
 		{ std::fwrite( &( pCell->custom_data.variables[j].value ) , sizeof(double) , 1 , fp ); }
 
 		// custom vector variables 
-		for( int j=0 ; j < (*all_cells)[0]->custom_data.vector_variables.size(); j++ )
+		for( int j=0 ; j < cell_defaults.custom_data.vector_variables.size(); j++ )
 		{
 			int size_temp = pCell->custom_data.vector_variables[j].value.size(); 
 			std::fwrite( pCell->custom_data.vector_variables[j].value.data() , sizeof(double) , size_temp , fp );
@@ -1496,6 +1498,7 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
     Cell_Definition* pCD; 
     Cell* pCell;
     std::vector<std::pair<Cell*, int>> cell_attackID;
+    int max_cell_ID = -1;
 
     // Read each cell
     std::cout << "reading cell data..." << std::endl;
@@ -1506,6 +1509,8 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         
         fread(&dTemp, sizeof(double), 1, fp);
         cell_ID = (int)dTemp;
+        if (cell_ID > max_cell_ID)
+        { max_cell_ID = cell_ID; }
         if (debug_print)
         { std::cout << "ID= " << cell_ID << std::endl; }
         
@@ -1541,9 +1546,6 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         if (debug_print)
         { std::cout << "phenotype.cycle.model().code= " << int(dTemp)  << std::endl; }
 
-        if (create_cells)
-        { pCell->phenotype.cycle.model().code = int(dTemp); }
-        
         fread(&dTemp, sizeof(double), 1, fp);
         // std::cout << "phenotype.cycle.current_phase()= " << int(dTemp)  << std::endl;
         int current_phase_code = int(dTemp);   // used below
@@ -1552,14 +1554,11 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
             std::cout << "current_phase_code = " << current_phase_code << std::endl;
             std::cout << "phenotype.cycle.current_phase().code = " << int(dTemp)  << std::endl;
         }
-        if (create_cells)
-        { pCell->phenotype.cycle.current_phase().code = int(dTemp); }
         
         fread(&dTemp, sizeof(double), 1, fp);
         if (debug_print)
         { std::cout << "phenotype.cycle.data.elapsed_time_in_phase= " << dTemp  << std::endl; }
-        if (create_cells)
-        { pCell->phenotype.cycle.data.elapsed_time_in_phase = dTemp; }
+        double elapsed_time_in_phase = dTemp;   // restored with the rest of the cycle state below
         
 
         // -------- volume params
@@ -1610,12 +1609,10 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         fread(velocity, sizeof(double), 3, fp);
         if (debug_print)
         { std::cout << "velocity= " << velocity[0]<<", "<<velocity[1]<<", " << velocity[2]  << std::endl; }
+        // the saved velocity is previous_velocity (see add_PhysiCell_cells_to_open_xml_pugi_v2),
+        // so restore it there; velocity itself is the force accumulator and starts at zero
         if (create_cells)
-        {
-            pCell->velocity[0] = velocity[0];
-            pCell->velocity[1] = velocity[1];
-            pCell->velocity[2] = velocity[2];
-        }
+        { pCell->set_previous_velocity( velocity[0], velocity[1], velocity[2] ); }
         
         fread(&dTemp, sizeof(double), 1, fp);
         if (debug_print)
@@ -1645,25 +1642,28 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
 
         // cell cycle
         // e.g., phenotype.cycle.model().find_phase_index( PhysiCell_constants::quiescent )
-        int phase_index = pCell->phenotype.cycle.model().find_phase_index(current_phase_code);
+        int phase_index = -1;
+        if (create_cells)
+        { phase_index = pCell->phenotype.cycle.model().find_phase_index(current_phase_code); }
         if (debug_print)
         {
-            std::cout << "------ cycle:\n";
-            std::cout << "  --- phase_index =" << phase_index  << std::endl;
+            phase_index = pCell->phenotype.cycle.model().find_phase_index(current_phase_code);
+            if (debug_print)
+            {
+                std::cout << "------ cycle:\n";
+                std::cout << "  --- phase_index =" << phase_index  << std::endl;
+            }
         }
 
         fread(&dTemp, sizeof(double), 1, fp);
         if (debug_print)
         { std::cout << "phenotype.cycle.data.exit_rate(phase_index)= " << dTemp  << std::endl; }
-        if (create_cells)
-        { pCell->phenotype.cycle.data.exit_rate(phase_index) = dTemp; }
+        double current_phase_exit_rate = dTemp;   // restored with the rest of the cycle state below
         
         // elapsed_time_in_phase (duplicate: rf. https://github.com/MathCancer/PhysiCell/pull/380)
         fread(&dTemp, sizeof(double), 1, fp);
         if (debug_print)
         { std::cout << "phenotype.cycle.data.elapsed_time_in_phase= " << dTemp  << std::endl; }
-        if (create_cells)
-        { pCell->phenotype.cycle.data.elapsed_time_in_phase = dTemp; }
         
 
         fread(&dTemp, sizeof(double), 1, fp);
@@ -1683,6 +1683,29 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         if (create_cells)
         { pCell->phenotype.death.current_death_model_index = (int)dTemp; }
         // std::cout << " -- past current_death_model_index " << std::endl;
+
+        // restore the cycle state. create_cell() put the cell on its definition's cycle model,
+        // but a dead cell was saved on its death model: move it there the way Cell::start_death()
+        // does, minus the death entry function, since the saved volumes and rates already reflect
+        // it. The sync resets the cycle data, so the saved phase and timing go in after it.
+        if (create_cells)
+        {
+            if (pCell->phenotype.death.dead)
+            {
+                // Limitation: the necrosis entry function sets rupture_volume from the cell's
+                // volume when it died, and the saved data does not hold it. A resumed cell keeps
+                // its definition's rupture_volume (relative_rupture_volume times the definition's
+                // volume), as if necrosis had started at that volume. Until rupture_volume is
+                // saved, this does not capture the true rupture volume of necrotic cells in the
+                // swelling phase.
+                pCell->phenotype.cycle.sync_to_cycle_model( pCell->phenotype.death.current_model() );
+                pCell->functions.update_migration_bias = NULL;
+                phase_index = pCell->phenotype.cycle.model().find_phase_index(current_phase_code);
+            }
+            pCell->phenotype.cycle.data.current_phase_index = phase_index;
+            pCell->phenotype.cycle.data.elapsed_time_in_phase = elapsed_time_in_phase;
+            pCell->phenotype.cycle.data.exit_rate(phase_index) = current_phase_exit_rate;
+        }
         
         int ndeath = 2;  // 2 types of death
         if (create_cells)
@@ -1773,23 +1796,23 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
             { pCell->phenotype.mechanics.cell_adhesion_affinities[idx] = dTemp; }
         }
 
-        // continuation of mechanics params
+        // continuation of mechanics params, in the order the writer saves them
         fread(params, sizeof(double), 5, fp);
         if (debug_print)
         {
-            std::cout << "pCell->phenotype.mechanics.attachment_elastic_constant = " << params[0] << std::endl;
-            std::cout << "pCell->phenotype.mechanics.attachment_rate = " << params[1] << std::endl;
-            std::cout << "pCell->phenotype.mechanics.detachment_rate = " << params[2] << std::endl;
-            std::cout << "pCell->phenotype.relative_maximum_adhesion_distance = " << params[3] << std::endl;
-            std::cout << "pCell->phenotype.mechanics.maximum_number_of_attachments = " << (int)params[4] << std::endl;
+            std::cout << "pCell->phenotype.mechanics.relative_maximum_adhesion_distance = " << params[0] << std::endl;
+            std::cout << "pCell->phenotype.mechanics.maximum_number_of_attachments = " << (int)params[1] << std::endl;
+            std::cout << "pCell->phenotype.mechanics.attachment_elastic_constant = " << params[2] << std::endl;
+            std::cout << "pCell->phenotype.mechanics.attachment_rate = " << params[3] << std::endl;
+            std::cout << "pCell->phenotype.mechanics.detachment_rate = " << params[4] << std::endl;
         }
         if (create_cells)
         {
-            pCell->phenotype.mechanics.attachment_elastic_constant = params[0];
-            pCell->phenotype.mechanics.attachment_rate = params[1];
-            pCell->phenotype.mechanics.detachment_rate = params[2];
-            pCell->phenotype.mechanics.relative_maximum_adhesion_distance = params[3];
-            pCell->phenotype.mechanics.maximum_number_of_attachments = (int)params[4];
+            pCell->phenotype.mechanics.relative_maximum_adhesion_distance = params[0];
+            pCell->phenotype.mechanics.maximum_number_of_attachments = (int)params[1];
+            pCell->phenotype.mechanics.attachment_elastic_constant = params[2];
+            pCell->phenotype.mechanics.attachment_rate = params[3];
+            pCell->phenotype.mechanics.detachment_rate = params[4];
         }
 
         
@@ -2140,21 +2163,21 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
                 if (debug_print)
                 { std::cout << "custom var: " << pair.first << " = " << dTemp << std::endl; }
 
-                // find the variable 
-                // int n = pCD->custom_data.find_variable_index( name ); 
-                int idx_var = pCell->custom_data.find_variable_index( pair.first ); 
-                // if it exists, overwrite 
-                if( idx_var > -1 )
-                { 
-                    // pCell->custom_data.variables[idx_var].value = pair.second; 
-                    pCell->custom_data.variables[idx_var].value = dTemp; 
-                    if (debug_print)
-                    { std::cout << "   ----   pCell->custom_data[" << pair.first << "] = " <<pCell->custom_data[pair.first] << std::endl; }
-                }
-                else
+                if (create_cells)
                 {
-                    std::cout << __FUNCTION__ << "   Error: got an invalid custom data var name: " << pair.first << " . Exiting! " << std::endl;
-                    std::exit(-1);
+                    // find the variable; if it exists, overwrite
+                    int idx_var = pCell->custom_data.find_variable_index( pair.first );
+                    if( idx_var > -1 )
+                    {
+                        pCell->custom_data.variables[idx_var].value = dTemp;
+                        if (debug_print)
+                        { std::cout << "   ----   pCell->custom_data[" << pair.first << "] = " <<pCell->custom_data[pair.first] << std::endl; }
+                    }
+                    else
+                    {
+                        std::cout << __FUNCTION__ << "   Error: got an invalid custom data var name: " << pair.first << " . Exiting! " << std::endl;
+                        std::exit(-1);
+                    }
                 }
             }
 
@@ -2167,18 +2190,19 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
                     if (debug_print)
                     { std::cout << "custom vector var: " << pair.first << "[" << jj << "] = " << dTemp << std::endl; }
 
-                    // find the variable 
-                    // int n = pCD->custom_data.find_variable_index( name ); 
-                    int idx_var = pCell->custom_data.find_vector_variable_index( pair.first ); 
-                    // if it exists, overwrite 
-                    if( idx_var > -1 )
-                    { 
-                        pCell->custom_data.vector_variables[idx_var].value[jj] = pair.second;
-                    }
-                    else
+                    if (create_cells)
                     {
-                        std::cout << __FUNCTION__ << "   Error: got an invalid custom data vector name: " << pair.first << " . Exiting! " << std::endl;
-                        std::exit(-1);
+                        // find the variable; if it exists, overwrite
+                        int idx_var = pCell->custom_data.find_vector_variable_index( pair.first );
+                        if( idx_var > -1 )
+                        {
+                            pCell->custom_data.vector_variables[idx_var].value[jj] = dTemp;
+                        }
+                        else
+                        {
+                            std::cout << __FUNCTION__ << "   Error: got an invalid custom data vector name: " << pair.first << " . Exiting! " << std::endl;
+                            std::exit(-1);
+                        }
                     }
                 }
             }
@@ -2187,6 +2211,12 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
     
     if (create_cells)
     {
+        // each create_cell() above took the next agent ID before we overwrote it with
+        // the saved one, so the counter only advanced by number_of_data_entries. Saved IDs
+        // can be larger (cells died before the save), so move the counter past them
+        // or new cells (e.g., daughters) would reuse IDs that resumed cells hold.
+        raise_max_basic_agent_ID( max_cell_ID + 1 );
+
         if (debug_print)
         { std::cout << "----  resolve cell_interactions.pAttackTarget (if any) ----" << std::endl; }
         // recall:  cell_attackID.push_back({pCell, attack_target_ID});
@@ -2196,7 +2226,10 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
             {
                 if (cell->ID == pair.second)
                 {
-                    (pair.first)->phenotype.cell_interactions.pAttackTarget = cell;
+                    // restore all three records, not just the pointer: the spring
+                    // is not serialised, so without this a resumed run starts with
+                    // an attack that has no spring behind it
+                    begin_attack( pair.first , cell );
                     if (debug_print)
                     { std::cout << "    cell ID=" << (pair.first)->ID << " attacking  cell ID=" << cell->ID << std::endl; }
                     break;

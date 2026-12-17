@@ -27,7 +27,7 @@ jobs:
           - os: windows-latest
             c_compiler: cl
             cpp_compiler: cl
-            build_physiboss: "OFF"
+            build_physiboss: "ON"
           - os: ubuntu-latest
             c_compiler: gcc
             cpp_compiler: g++
@@ -36,17 +36,17 @@ jobs:
             c_compiler: clang
             cpp_compiler: clang++
             build_physiboss: "ON"
-          - os: macos-latest
+          - os: macos-15-intel
             c_compiler: gcc-15
             cpp_compiler: g++-15
             build_physiboss: "ON"
-          # - os: macos-latest
-          #   c_compiler: cc
-          #   cpp_compiler: c++
-          #   build_physiboss: "ON"
+          - os: macos-15
+            c_compiler: gcc-15
+            cpp_compiler: g++-15
+            build_physiboss: "ON"
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
     - name: Set reusable strings
       # Turn repeated input strings (such as the build output directory) into step outputs. These step outputs can be used throughout the workflow file.

@@ -175,6 +175,13 @@
           <vel_adhesion units="" description="cell velocity parallel to fibre">0.6</vel_adhesion>
           <vel_contact units="" description="cell velocity orthogonal to fibre">0.1</vel_contact>
           <cell_velocity_max units="" description="max cell velocity">1.0</cell_velocity_max>
+          <anisotropic_fibres units="none" description="flag for whether we want anisotropic fibres">0.0</anisotropic_fibres>
+          <fibre_length units="microns" description="length of fibres">75.0</fibre_length>
+          <length_normdist_sd units="microns" description="standard deviation of fibre length">0.0</length_normdist_sd>
+          <fibre_radius units="microns" description="radius of fibres">2.0</fibre_radius>
+          <radius_normdist_sd units="microns" description="standard deviation of fibre radius">0.0</radius_normdist_sd>
+          <fibre_angle units="radians" description="angle of fibre orientation">0.0</fibre_angle>
+          <angle_normdist_sd units="radians" description="standard deviation of fibre orientation angle">0.0</angle_normdist_sd>
         </custom_data>
       </cell_definition>
 
@@ -364,7 +371,6 @@
 
           </phenotype>
         <custom_data>
-          <sample>1.0</sample>
           </custom_data>
           </cell_definition>
 

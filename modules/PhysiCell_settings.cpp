@@ -96,7 +96,7 @@ bool read_PhysiCell_config_file( std::string filename )
 	
 	if( result.status != pugi::xml_parse_status::status_ok )
 	{
-		std::cout << "Error loading " << filename << "!" << std::endl; 
+		std::cout << "Error loading " << filename << ": " << result.description() << " (offset " << result.offset << ")" << std::endl;
 		return false;
 	}
 	
@@ -215,9 +215,22 @@ void PhysiCell_Settings::read_from_pugixml( void )
 	enable_full_saves = xml_get_bool_value( node , "enable" ); 
 	node = node.parent(); 
 	
-	node = xml_find_node( node , "SVG" ); 
+	node = xml_find_node( node , "SVG" );
 	SVG_save_interval = xml_get_double_value( node , "interval" );
-	enable_SVG_saves = xml_get_bool_value( node , "enable" ); 
+	enable_SVG_saves = xml_get_bool_value( node , "enable" );
+
+	pugi::xml_node node_cell_colors = node.child("cell_colors");
+	if( node_cell_colors )
+	{
+		svg_cell_colors_specified = true;
+		for( pugi::xml_node cc = node_cell_colors.child("cell_color"); cc; cc = cc.next_sibling("cell_color") )
+		{
+			std::string cname = cc.attribute("name").as_string();
+			std::string color  = cc.child_value();
+			if( !cname.empty() && !color.empty() )
+			{ svg_cell_colors_by_name[cname] = color; }
+		}
+	}
 
 	pugi::xml_node node_plot_substrate; 
 	node_plot_substrate = xml_find_node( node , "plot_substrate" );
@@ -278,6 +291,13 @@ void PhysiCell_Settings::read_from_pugixml( void )
 		{
 			std::cout << "Disabling automated spring adhesions and detachments!" << std::endl;
 			PhysiCell_settings.disable_automated_spring_adhesions = true;
+		}
+
+		settings = xml_get_bool_value(node_options, "keep_out_of_domain_cells");
+		if (settings)
+		{
+			std::cout << "Keeping out-of-domain cells (legacy): they are isolated but not removed!" << std::endl;
+			PhysiCell_settings.keep_out_of_domain_cells = true;
 		}
 
 		pugi::xml_node random_seed_node = xml_find_node(node_options, "random_seed");
