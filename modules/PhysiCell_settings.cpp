@@ -289,6 +289,13 @@ void PhysiCell_Settings::read_from_pugixml( void )
 			PhysiCell_settings.disable_automated_spring_adhesions = true;
 		}
 
+		settings = xml_get_bool_value(node_options, "keep_out_of_domain_cells");
+		if (settings)
+		{
+			std::cout << "Keeping out-of-domain cells (legacy): they are isolated but not removed!" << std::endl;
+			PhysiCell_settings.keep_out_of_domain_cells = true;
+		}
+
 		pugi::xml_node random_seed_node = xml_find_node(node_options, "random_seed");
 		std::string random_seed = ""; // default is system clock, even if this element is not present
 		if (random_seed_node)

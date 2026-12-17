@@ -690,6 +690,13 @@ Cell* Cell::divide( )
 	if( this->functions.cell_division_function )
 	{ this->functions.cell_division_function( this, child); }
 
+	// the division can place the parent or the daughter outside the domain
+	// (after the division function, so it cannot attach anything to an isolated cell)
+	if( is_out_of_domain )
+	{ isolate_from_domain(); }
+	if( child->is_out_of_domain )
+	{ child->isolate_from_domain(); }
+
 	return child;
 }
 
@@ -3503,6 +3510,33 @@ void Cell::remove_all_attached_cells( void )
 		state.attached_cells.clear(); 
 	}
 	return; 
+}
+
+void Cell::isolate_from_domain( void )
+{
+	// same link cleanup as delete_cell()
+	remove_all_attached_cells();
+	remove_all_attackers();
+	remove_self_from_attacked();
+	remove_all_spring_attachments();
+	remove_self_from_all_neighbors();
+	state.neighbors.clear();
+
+	// leave the mechanics grid so in-domain cells no longer find it as a neighbor
+	// (internalized substrates are not released: the cell is kept, and its
+	// microenvironment voxel index can be -1)
+	if( current_mechanics_voxel_index >= 0 )
+	{
+		container->remove_agent_from_voxel( this, current_mechanics_voxel_index );
+		container->add_agent_to_outer_voxel( this );
+		current_mechanics_voxel_index = -1;
+	}
+
+	// keep the out-of-domain flags in sync
+	is_out_of_domain = true;
+	is_active = false;
+	is_movable = false;
+	return;
 }
 
 void Cell::remove_all_spring_attachments( void )
