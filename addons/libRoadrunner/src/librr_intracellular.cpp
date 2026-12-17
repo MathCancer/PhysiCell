@@ -523,12 +523,16 @@ RoadRunnerIntracellular::RoadRunnerIntracellular(RoadRunnerIntracellular* copy)
     input_mappings = copy->input_mappings;
     output_mappings = copy->output_mappings;
     mappings_initialized = copy->mappings_initialized;
+	// rrHandle and result are left at their in-class initializers; a RoadRunner instance
+	// cannot be copied, so clone() calls start() to create this one's own.
 }
 
 RoadRunnerIntracellular::~RoadRunnerIntracellular()
 {
-	rrc::freeRRInstance( rrHandle );
-	rrc::freeRRCData( result );
+	if (rrHandle) 
+        rrc::freeRRInstance(rrHandle);
+    
+	if (result) rrc::freeRRCData( result );
 }
 
 void RoadRunnerIntracellular::initialize_intracellular_from_pugixml(pugi::xml_node& node)
@@ -606,7 +610,9 @@ void RoadRunnerIntracellular::start()
     rrc::RRVectorPtr vptr;
     
     // free the previous instance if it exists, then create a new one
-    freeRRInstance(rrHandle);
+    if (rrHandle) 
+        rrc::freeRRInstance(rrHandle);
+    
     rrHandle = createRRInstance();
 
     if ( !rrc::loadSBML(rrHandle, (sbml_filename).c_str() ) )
