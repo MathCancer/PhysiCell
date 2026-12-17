@@ -1641,6 +1641,8 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         // e.g., phenotype.cycle.model().find_phase_index( PhysiCell_constants::quiescent )
         int phase_index = -1;
         if (create_cells)
+        { phase_index = pCell->phenotype.cycle.model().find_phase_index(current_phase_code); }
+        if (debug_print)
         {
             phase_index = pCell->phenotype.cycle.model().find_phase_index(current_phase_code);
             if (debug_print)
@@ -2160,13 +2162,10 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
 
                 if (create_cells)
                 {
-                    // find the variable
-                    // int n = pCD->custom_data.find_variable_index( name );
+                    // find the variable; if it exists, overwrite
                     int idx_var = pCell->custom_data.find_variable_index( pair.first );
-                    // if it exists, overwrite
                     if( idx_var > -1 )
                     {
-                        // pCell->custom_data.variables[idx_var].value = pair.second;
                         pCell->custom_data.variables[idx_var].value = dTemp;
                         if (debug_print)
                         { std::cout << "   ----   pCell->custom_data[" << pair.first << "] = " <<pCell->custom_data[pair.first] << std::endl; }
@@ -2190,13 +2189,11 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
 
                     if (create_cells)
                     {
-                        // find the variable
-                        // int n = pCD->custom_data.find_variable_index( name );
+                        // find the variable; if it exists, overwrite
                         int idx_var = pCell->custom_data.find_vector_variable_index( pair.first );
-                        // if it exists, overwrite
                         if( idx_var > -1 )
                         {
-                            pCell->custom_data.vector_variables[idx_var].value[jj] = pair.second;
+                            pCell->custom_data.vector_variables[idx_var].value[jj] = dTemp;
                         }
                         else
                         {
