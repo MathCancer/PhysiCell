@@ -27,7 +27,16 @@
 # $ ls
 # $ rm -rf template biorobots cancer_biorobots cancer_immune celltypes3 hetero pred_prey virus_mac worm interaction mechano rules physimess custom_division
 
+# --- cleanup if you need to run again:
+# rm *.o *.d
+# rm biorobots cancer_immune_3D rules_sample template_sample virus-sample physimess_sample mechano_sample heterogeneity custom_division_sample interaction_demo
+#
+# cd user_projects
+# rm -rf biorobots cancer_biorobots cancer_immune celltypes3 custom_division hetero interaction mechano physimess pred_prey rules template virus_mac worm 
+
+
 make reset
+rm -f custom.o cancer_immune_3D.o   # force recompile; make 3.81 has 1-sec timestamp resolution
 make template
 make 
 mv project template_sample
@@ -35,60 +44,70 @@ make save PROJ=template
 #
 echo "\n-----------------------------------------"
 make reset
+rm -f custom.o cancer_immune_3D.o   # force recompile; make 3.81 has 1-sec timestamp resolution
 make biorobots-sample 
 make
 make save PROJ=biorobots
 #
 echo "\n-----------------------------------------"
 make reset
+rm -f custom.o cancer_immune_3D.o   # force recompile; make 3.81 has 1-sec timestamp resolution
 make cancer-biorobots-sample
 make
 make save PROJ=cancer_biorobots
 #
 echo "\n-----------------------------------------"
 make reset
+rm -f custom.o cancer_immune_3D.o   # force recompile; make 3.81 has 1-sec timestamp resolution
 make cancer-immune-sample
 make
 make save PROJ=cancer_immune
 #
 echo "\n-----------------------------------------"
 make reset
+rm -f custom.o cancer_immune_3D.o   # force recompile; make 3.81 has 1-sec timestamp resolution
 make celltypes3-sample
 make
 make save PROJ=celltypes3
 #
 echo "\n-----------------------------------------"
 make reset
+rm -f custom.o cancer_immune_3D.o   # force recompile; make 3.81 has 1-sec timestamp resolution
 make heterogeneity-sample
 make
 make save PROJ=hetero
 #
 echo "\n-----------------------------------------"
 make reset
+rm -f custom.o cancer_immune_3D.o   # force recompile; make 3.81 has 1-sec timestamp resolution
 make  pred-prey-farmer
 make
 make save PROJ=pred_prey
 #
 echo "\n-----------------------------------------"
 make reset
+rm -f custom.o cancer_immune_3D.o   # force recompile; make 3.81 has 1-sec timestamp resolution
 make  virus-macrophage-sample
 make
 make save PROJ=virus_mac
 #
 echo "\n-----------------------------------------"
 make reset
+rm -f custom.o cancer_immune_3D.o   # force recompile; make 3.81 has 1-sec timestamp resolution
 make worm-sample
 make
 make save PROJ=worm
 #
 echo "\n-----------------------------------------"
 make reset
+rm -f custom.o cancer_immune_3D.o   # force recompile; make 3.81 has 1-sec timestamp resolution
 make interaction-sample
 make
 make save PROJ=interaction
 #
 echo "\n-----------------------------------------"
 make reset
+rm -f custom.o cancer_immune_3D.o   # force recompile; make 3.81 has 1-sec timestamp resolution
 make mechano-sample
 make
 mv project mechano_sample
@@ -96,6 +115,7 @@ make save PROJ=mechano
 #
 echo "\n-----------------------------------------"
 make reset
+rm -f custom.o cancer_immune_3D.o   # force recompile; make 3.81 has 1-sec timestamp resolution
 make rules-sample
 make
 mv project rules_sample
@@ -103,6 +123,7 @@ make save PROJ=rules
 #
 echo "\n-----------------------------------------"
 make reset
+rm -f custom.o cancer_immune_3D.o   # force recompile; make 3.81 has 1-sec timestamp resolution
 make physimess-sample
 make
 mv project physimess_sample
@@ -110,6 +131,7 @@ make save PROJ=physimess
 #
 echo "\n-----------------------------------------"
 make reset
+rm -f custom.o cancer_immune_3D.o   # force recompile; make 3.81 has 1-sec timestamp resolution
 make custom-division-sample
 make
 mv project custom_division_sample
