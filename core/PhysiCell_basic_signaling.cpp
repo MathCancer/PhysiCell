@@ -174,6 +174,33 @@ double Hill_response_function( double s, double half_max , double hill_power )
 	return temp1; 
 }
 
+// if s0 = half_max, then this becomes Heaviside function at s0 
+double Hill_response_function_generalized( double s, double half_max , double hill_power , double s0 )
+{ 
+    // newer. only one expensive a^b operation. 45% less computationl expense. 
+
+	double temp = 3e-16; 
+	temp += half_max; 
+	temp -= s0; // s_half - s0; 
+
+	double s_hat = s; 
+	s_hat -= s0; // s - s0;
+	s_hat /= temp; // (s-s0) / (s_half - s0)
+
+	// give an early exit possibility to cut cost on "empty" rules
+	if(s_hat < 1e-16 ) // maybe also try a dynamic threshold: 0.0001 * half_max 
+	{ return 0.0; } 
+
+	// operations to reduce a^b operations and minimize hidden memory allocation / deallocation / copy operations. 
+	// Hill = (s/half_max)^hill_power / ( 1 + (s/half_max)^hill_power  )
+	double temp1 = pow(s_hat,hill_power); // (s/half_max)^h 
+	temp = temp1;  // (s/half_max)^h 
+	temp +=1 ;  // (1+(s/half_max)^h ); 
+	temp1 /= temp; // (s/half_max)^h / ( 1 + s/half_max)^h) 
+	return temp1; 
+}
+
+
 double linear_response_function( double s, double s_min , double s_max )
 {
 	if( s <= s_min )
