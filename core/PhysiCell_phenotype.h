@@ -685,6 +685,10 @@ class Intracellular
 	// virtual void set_double_variable_value(std::string name, bool value) = 0;
 	virtual void print_current_nodes() = 0;
 	
+	// called once per cell definition by setup_signal_behavior_dictionaries(), when signal and
+	// behavior names can be resolved; clones share or recompute what is resolved here
+	virtual void initialize_mappings() {}
+
 
     // ================  specific to "roadrunner" ================
     virtual int update_phenotype_parameters(PhysiCell::Phenotype& phenotype) = 0;

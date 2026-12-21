@@ -633,6 +633,13 @@ void setup_signal_behavior_dictionaries( void )
 
     display_signal_dictionary(); 
     display_behavior_dictionary(); 
+
+	// intracellular models can only resolve signal and behavior names now that the dictionaries exist
+	for( int i=0 ; i < cell_definitions_by_index.size() ; i++ )
+	{
+		if( cell_definitions_by_index[i]->phenotype.intracellular )
+		{ cell_definitions_by_index[i]->phenotype.intracellular->initialize_mappings(); }
+	}
 /*
 	// now create empty SR models for each cell definition 
 

@@ -99,6 +99,7 @@ class dFBAIntracellular : public PhysiCell::Intracellular
         // static void save_PhysiBoSS(std::string path, std::string index);
 	void display(std::ostream&os) {}
 	static void save_dFBA(std::string path, std::string index);
+	void initialize_mappings() {}
 };
 
 

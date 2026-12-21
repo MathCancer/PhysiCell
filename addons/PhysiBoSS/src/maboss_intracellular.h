@@ -130,6 +130,7 @@ class MaBoSSIntracellular : public PhysiCell::Intracellular {
     int update_phenotype_parameters(PhysiCell::Phenotype& phenotype) {return 0;}
     int validate_PhysiCell_tokens(PhysiCell::Phenotype& phenotype) {return 0; }
     int validate_SBML_species() {return 0; }
+	void initialize_mappings() {}
     int create_custom_data_for_SBML(PhysiCell::Phenotype& phenotype) {return 0; }
 
 };

@@ -67,6 +67,7 @@ class RoadRunnerIntracellular : public PhysiCell::Intracellular
 
 	std::map<std::string, double> parameters;
 	bool mappings_initialized = false;
+	// the mappings are shared by pointer with every clone, so resolving the cell definition's covers its cells
 	void initialize_mappings();
 	std::vector<RoadRunnerMapping *> input_mappings;
 	std::vector<RoadRunnerMapping *> output_mappings;
