@@ -67,12 +67,13 @@ class RoadRunnerIntracellular : public PhysiCell::Intracellular
 
 	std::map<std::string, double> parameters;
 	bool mappings_initialized = false;
+	// the mappings are shared by pointer with every clone, so resolving the cell definition's covers its cells
 	void initialize_mappings();
 	std::vector<RoadRunnerMapping *> input_mappings;
 	std::vector<RoadRunnerMapping *> output_mappings;
 	std::map<std::string, int> species_result_column_index;
 	
-    rrc::RRHandle rrHandle;
+    rrc::RRHandle rrHandle = nullptr;  // created by start(), released by the destructor
 	rrc::RRCDataPtr result = 0;  // start time, end time, and number of points
 
 	double update_time_step = 0.01;
@@ -85,9 +86,16 @@ class RoadRunnerIntracellular : public PhysiCell::Intracellular
 	
 	RoadRunnerIntracellular(RoadRunnerIntracellular* copy);
 	
+	~RoadRunnerIntracellular();
+
+	// owns rrHandle, so the implicit copies would double-free it; clone() is the way to copy
+	RoadRunnerIntracellular( const RoadRunnerIntracellular& ) = delete;
+	RoadRunnerIntracellular& operator=( const RoadRunnerIntracellular& ) = delete;
+
 	Intracellular* clone()
     {
 		RoadRunnerIntracellular* clone = new RoadRunnerIntracellular(this);
+		clone->start(); // a RoadRunner instance cannot be copied, so the clone creates its own
 		return static_cast<Intracellular*>(clone);
 	}
 
