@@ -64,9 +64,17 @@
 #                                                                             #
 ###############################################################################
 */
+
+#include <version>
+
+#ifdef __cpp_lib_filesystem
+#include <filesystem>
+#endif
  
 #include <sys/stat.h>
+#include <fstream>
 #include "./PhysiCell_settings.h"
+#include "../core/PhysiCell_cell.h"
 
 using namespace BioFVM; 
 
@@ -88,7 +96,7 @@ bool read_PhysiCell_config_file( std::string filename )
 	
 	if( result.status != pugi::xml_parse_status::status_ok )
 	{
-		std::cout << "Error loading " << filename << "!" << std::endl; 
+		std::cout << "Error loading " << filename << ": " << result.description() << " (offset " << result.offset << ")" << std::endl;
 		return false;
 	}
 	
@@ -147,6 +155,9 @@ PhysiCell_Settings::PhysiCell_Settings()
 
 	intracellular_save_interval = 60;  
 	enable_intracellular_saves = false; 
+
+	// <options>
+    mechanics_voxel_size = 30.0;
 	
 	// parallel options 
 	
@@ -204,9 +215,22 @@ void PhysiCell_Settings::read_from_pugixml( void )
 	enable_full_saves = xml_get_bool_value( node , "enable" ); 
 	node = node.parent(); 
 	
-	node = xml_find_node( node , "SVG" ); 
+	node = xml_find_node( node , "SVG" );
 	SVG_save_interval = xml_get_double_value( node , "interval" );
-	enable_SVG_saves = xml_get_bool_value( node , "enable" ); 
+	enable_SVG_saves = xml_get_bool_value( node , "enable" );
+
+	pugi::xml_node node_cell_colors = node.child("cell_colors");
+	if( node_cell_colors )
+	{
+		svg_cell_colors_specified = true;
+		for( pugi::xml_node cc = node_cell_colors.child("cell_color"); cc; cc = cc.next_sibling("cell_color") )
+		{
+			std::string cname = cc.attribute("name").as_string();
+			std::string color  = cc.child_value();
+			if( !cname.empty() && !color.empty() )
+			{ svg_cell_colors_by_name[cname] = color; }
+		}
+	}
 
 	pugi::xml_node node_plot_substrate; 
 	node_plot_substrate = xml_find_node( node , "plot_substrate" );
@@ -269,6 +293,13 @@ void PhysiCell_Settings::read_from_pugixml( void )
 			PhysiCell_settings.disable_automated_spring_adhesions = true;
 		}
 
+		settings = xml_get_bool_value(node_options, "keep_out_of_domain_cells");
+		if (settings)
+		{
+			std::cout << "Keeping out-of-domain cells (legacy): they are isolated but not removed!" << std::endl;
+			PhysiCell_settings.keep_out_of_domain_cells = true;
+		}
+
 		pugi::xml_node random_seed_node = xml_find_node(node_options, "random_seed");
 		std::string random_seed = ""; // default is system clock, even if this element is not present
 		if (random_seed_node)
@@ -291,6 +322,27 @@ void PhysiCell_Settings::read_from_pugixml( void )
 			}
 			SeedRandom(seed);
 		}
+
+		double mechanics_voxel_size_val;
+        pugi::xml_node mechanics_voxel_size_node = xml_find_node(node_options, "mechanics_voxel_size");
+		if (mechanics_voxel_size_node)
+		{ 
+            mechanics_voxel_size_val = xml_get_my_double_value(mechanics_voxel_size_node ); 
+            if (mechanics_voxel_size_val > 0.0)
+            {
+                PhysiCell_settings.mechanics_voxel_size = mechanics_voxel_size_val;  // Update global value
+                std::cout << "Setting PhysiCell_settings.mechanics_voxel_size = " << PhysiCell_settings.mechanics_voxel_size << std::endl;
+            }
+            else
+            {
+                std::cout << "XML Error: mechanics_voxel_size must be > 0. Leaving at default value= " << mechanics_voxel_size << std::endl;
+            }
+        }
+		else
+		{
+			std::cout << "mechanics_voxel_size not found in XML <options>, leaving at default value= " << mechanics_voxel_size << std::endl;
+		}
+
 
 		// other options can go here, eventually
 	}
@@ -331,6 +383,42 @@ void PhysiCell_Settings::read_from_pugixml( void )
 	return; 
 }
 
+// Check the parsed settings for questionable values. Called at the end of 
+// initialize_cell_definitions_from_pugixml(), once the cell definitions have been parsed. 
+// Any warnings are written to warnings_xml.txt in the working directory. 
+// The file is overwritten on each run, and is empty if there are no warnings. 
+void PhysiCell_Settings::xml_sanity_check( void )
+{
+	std::ofstream warnings_file( "warnings_xml.txt" ); 
+	if( !warnings_file.is_open() )
+	{
+		std::cout << "Warning: could not open warnings_xml.txt. Skipping XML sanity checks." << std::endl; 
+		return; 
+	}
+
+	// Is the mechanics voxel size much larger than the largest cell type? 
+	double max_radius = 0.0; 
+	std::string max_radius_name; 
+	for( Cell_Definition* pCD : cell_definitions_by_index )
+	{
+		if( pCD->phenotype.geometry.radius > max_radius )
+		{
+			max_radius = pCD->phenotype.geometry.radius; 
+			max_radius_name = pCD->name; 
+		}
+	}
+	if( max_radius > 0.0 && mechanics_voxel_size > 10.0 * max_radius )
+	{
+		warnings_file << "Warning: mechanics_voxel_size (" << mechanics_voxel_size 
+			<< ") is greater than 10 * the radius of the largest cell definition, \"" << max_radius_name 
+			<< "\" (10 * " << max_radius << " = " << 10.0 * max_radius << ")." << std::endl; 
+	}
+
+	warnings_file.close(); 
+	std::cout << "\nXML sanity checks complete. See warnings_xml.txt for details." << std::endl << std::endl;
+	return; 
+}
+
 bool create_directories(const std::string &path)
 {
     size_t pos = 0;
@@ -355,6 +443,20 @@ bool create_directories(const std::string &path)
     return create_directory(path);
 }
 
+#ifdef __cpp_lib_filesystem
+bool create_directory(const std::string &path)
+{
+	// Create the directory using C++17 filesystem library
+	std::error_code ec; // To capture any error
+	if (std::filesystem::create_directories(path, ec)) {
+		return true; // Directory created successfully
+	} else if (ec) {
+		std::cerr << "Error creating directory " << path << ": " << ec.message() << std::endl;
+		return false; // An error occurred
+	}
+	return true; // Directory already exists
+}
+#else
 bool create_directory(const std::string &path)
 {
 #if defined(_WIN32)
@@ -364,6 +466,7 @@ bool create_directory(const std::string &path)
 #endif
 	return success || errno == EEXIST;
 }
+#endif
 
 void create_output_directory(const std::string& path)
 {
@@ -443,7 +546,7 @@ void Parameter<T>::operator=( T rhs )
 } 
 
 template <class T>
-void Parameter<T>::operator=( Parameter& p )
+void Parameter<T>::operator=( const Parameter& p )
 {
 	name = p.name; 
 	units = p.units; 

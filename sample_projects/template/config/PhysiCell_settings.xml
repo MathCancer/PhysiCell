@@ -52,6 +52,7 @@
         <virtual_wall_at_domain_edge>true</virtual_wall_at_domain_edge>
         <disable_automated_spring_adhesions>false</disable_automated_spring_adhesions>
         <random_seed>0</random_seed>
+        <mechanics_voxel_size>30</mechanics_voxel_size>
     </options>
 
     <microenvironment_setup>
@@ -227,7 +228,7 @@
     </cell_definitions>
 
     <initial_conditions>
-        <cell_positions type="csv" enabled="false">
+        <cell_positions type="csv" enabled="true">
             <folder>./config</folder>
             <filename>cells.csv</filename>
         </cell_positions>
@@ -235,7 +236,7 @@
 
     <cell_rules>
         <rulesets>
-            <ruleset protocol="CBHG" version="3.0" format="csv" enabled="false">
+            <ruleset protocol="CBHG" version="3.0" format="csv" enabled="true">
                 <folder>./config</folder>
                 <filename>cell_rules.csv</filename>
             </ruleset>

@@ -1,5 +1,8 @@
-# This script attempts to download the windows mingw64 libraries which cannot be statically 
-# included in the binary, and puts them in the root folder of PhysiCell
+# This script attempts to download the windows MSYS2 UCRT64 libraries which cannot be statically 
+# included in the binary, and puts them in the root folder of PhysiCell.
+#
+# The versions below must match the UCRT64 toolchain the Windows binaries are built with
+# (see .github/workflows/build_binaries.yml).
 #
 # Authors: Vincent Noel
 
@@ -16,11 +19,14 @@ if zstandard is None:
             raise ImportError("pip install zstandard")
 
 libs = {
-    "https://mirror.msys2.org/mingw/mingw64/mingw-w64-x86_64-gcc-libs-13.2.0-3-any.pkg.tar.zst": [
-        "mingw64/bin/libgcc_s_seh-1.dll", "mingw64/bin/libgomp-1.dll"
+    "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libgcc-16.2.0-4-any.pkg.tar.zst": [
+        "ucrt64/bin/libgcc_s_seh-1.dll"
     ],
-    "https://mirror.msys2.org/mingw/mingw64/mingw-w64-x86_64-libwinpthread-git-11.0.0.r551.g86a5e0f41-1-any.pkg.tar.zst": [
-        "mingw64/bin/libwinpthread-1.dll"
+    "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libgomp-16.2.0-4-any.pkg.tar.zst": [
+        "ucrt64/bin/libgomp-1.dll"
+    ],
+    "https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libwinpthread-14.0.0.r426.g4564ee4b5-1-any.pkg.tar.zst": [
+        "ucrt64/bin/libwinpthread-1.dll"
     ]
 }
 

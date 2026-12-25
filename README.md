@@ -1,18 +1,19 @@
 # PhysiCell: an Open Source Physics-Based Cell Simulator for 3-D Multicellular Systems
 
-**Versions:** 1.14.0 - 
+**Versions:** 1.15.0 - 
 
-**Release dates:** 15 September 2024 - 
-* 1.14.0 : 15 September 2024
-* 1.14.1 : 13 December 2024
-* 1.14.2 : 20 January 2025
+**Release dates:** 25 December 2026 - 
+* 1.15.0 : 25 December 2026
 
 ## Overview: 
 PhysiCell is a flexible open source framework for building agent-based multicellular models in 3-D tissue environments.
 
-**Reference:** A Ghaffarizadeh, R Heiland, SH Friedman, SM Mumenthaler, and P Macklin, PhysiCell: an Open Source Physics-Based Cell Simulator for Multicellular Systems, PLoS Comput. Biol. 14(2): e1005991, 2018. DOI: [10.1371/journal.pcbi.1005991](https://dx.doi.org/10.1371/journal.pcbi.1005991)
+**References:** 
+A Ghaffarizadeh, R Heiland, SH Friedman, SM Mumenthaler, and P Macklin. **PhysiCell: an Open Source Physics-Based Cell Simulator for Multicellular Systems**, *PLoS Comput. Biol.* 14(2): e1005991, 2018. DOI: [10.1371/journal.pcbi.1005991](https://dx.doi.org/10.1371/journal.pcbi.1005991)
 
-Visit http://MathCancer.org/blog for the latest tutorials and help. 
+JAI Johnson, DR Bergman, HL Rocha, DL Zhou, EM Cramer, IC Mclean, YW Dance, M Booth, Z Nicholas, TY Lopez-Vidal, A Deshpande, RW Heiland, E Bucher, F Shojaeian, MR Dunworth, A Forjaz, M Getz, I Godet, F Kurtoglu, MR Lyman, JP Metzcar, JT Mitchell, AD Raddatz, J Solorzano, A Sundus, Y Wang, DG DeNardo, AJ Ewald, DM Gilkes, LT Kagohara, AL Kiemen, ED Thompson, D Wirtz, LD Wood, P Wu, N Zaidi, L Zheng, JW Zimmerman, JM Phillip, EM Jaffee, JW Gray, LM Coussens, YH Chang, LM Heiser, GL Stein-O'Brien, EJ Fertig, and P Macklin. **Human interpretable grammar encodes multicellular systems biology models to democratize virtual cell laboratories**, *Cell* 188(17): 4711–4733.e37, 2025. DOI: [10.1016/j.cell.2025.06.048](https://dx.doi.org/10.1016/j.cell.2025.06.048)
+
+Visit http://PhysiCell.org for the latest tutorials and help. 
 
 **Notable recognition:**
 + [2019 PLoS Computational Biology Research Prize for Public Impact](https://blogs.plos.org/biologue/2019/05/31/announcing-the-winners-of-the-2019-plos-computational-biology-research-prize/)
@@ -68,6 +69,17 @@ Visit http://MathCancer.org/blog for the latest tutorials and help.
 
 **`make upgrade`**       : fetch the latest release of PhysiCell and overwrite the core library and sample projects. 
 
+#### macOS: ImageMagick font errors
+
+If `make jpeg` or `make gif` fails with `unable to read font` when using Homebrew ImageMagick, one reported workaround is to replace the standard formula with `imagemagick-full` ([issue #418](https://github.com/MathCancer/PhysiCell/issues/418)):
+
+```sh
+brew uninstall imagemagick
+brew install imagemagick-full
+```
+
+This workaround was reported to work on one macOS setup and is not confirmed for every configuration. The `make movie` target also requires `ffmpeg` (for example, `brew install ffmpeg`).
+
 ### Key Links 
 **Homepage:**     http://PhysiCell.org
 
@@ -80,215 +92,126 @@ Visit http://MathCancer.org/blog for the latest tutorials and help.
 **User Guide:**   Look at UserGuide.pdf in the documentation folder. 
  
 **Setup and Training:**	See this year's workshop and hackathon at https://github.com/PhysiCell-Training/ws2023  
- 
-**Older Tutorials:**    http://www.mathcancer.org/blog/physicell-tutorials/
 
-**Latest info:**  follow [@PhysiCell](https://twitter.com/PhysiCell) on Twitter (http://twitter.com/PhysiCell)
+**Latest info:**  follow [@PhysiCell](https://bsky.app/profile/physicell.bsky.social) on BlueSky 
+(https://bsky.app/profile/physicell.bsky.social)
 
-See changes.md for the full change log. 
+See [changes.md](https://github.com/MathCancer/PhysiCell/blob/master/changes.md) for the full change log. 
 
 * * * 
 
 ## Release summary: 
-Version 1.14 upgrades the Cell Beheavior Hypothesis Grammar (to version 3), including refinements to cell phagocytosis, effector attack, and cell damage/integrity in response to community discussions and peer review. It also introduces numerous refinements to cell division, random seeds, and randomized parameter initialization, as well as upgrades to PhysiBoSS and PhysiMeSS and bug fixes. Other refinements are "under the hood," including new GitHub actions and improved automation of testing, as well as improvements to MultiCellDS output. 
-
-### Version 1.14.2 (20 Jan 2025): 
-Version 1.14.2 primarily introduces bugfixes and stability refinements, closer matching to the cell behavior grammar (including the new `transition to X` synonym for `transform to X` behavior and better support for asymmetric division), a new script to more easily download PhysiCell Studio, and improvements to allow parallel "episodes" of PhysiCell in machine learning environments, such as the upcoming PhysiGym addon. 
-
-We are grateful for contributions by Vincent Noël, Randy Heiland, Daniel Bergman, Heber Rocha, and Elmar Bucher in this release. 
-
-### Version 1.14.1 (13 Dec 2024): 
-Version 1.14.1 primarily introduces bug fixes as noted below, but also introduces the first implementation of asymmetric division. 
-
-Among the notable changes includes a more consistent handling of internalized substrates and conserved custom data on transformation and phagocytosis: they are now conserved in these processes. Several other features and changes are included (see below) as well as additional bug fixes (major and minor). Finally, the test suite will no test on MacOS 13 instead of the now-deprecated-in-GitHub-Actions MacOS 12.
-
-Please report any bugs or issues in Issues or in the PhysiCell community Slack workspace. Also, feel free to suggest new features in either location as well.
-
-We are grateful for contributions by Vincent Noël, Randy Heiland, Daniel Bergman, Heber Rocha, and Elmar Bucher in this release. 
-
-### Version 1.14.0 (15 Sep 2024):
-Version 1.14.0 Introduces Cell Behavior Hypothesis Grammar (CBHG) 3.0, enhancing the modeling of cellular behaviors with the addition of a new `Cell_Integrity` class and refined phagocytosis behaviors (now split into separate rates for apoptotic, necrotic, and other dead cells). The built-in "attack" model has been refined to include formation of a persistent synapse (with a spring adhesion) throughout the attack (which is tunable via the `attack_duration` parameter), and a clarified `attack_damage_rate` to denote the rate at which an attacker damages its target cell. The attacking cell also tracks how long it has attacked (may be useful for exhaustion modeling), whether it is or is not attacking, and the identity (cell pointer) of the cell it is attacking. 
-
-The new `Cell_Integrity` class (within `Phenotype`) allows more control over cell damage. Attacking cells (see above) can increase damage, as well as a new generalized `damage_rate` that can (for example) be used to model damage from other sources such as cytotoxic drugs or toxins. A built-in model for damage repair (with default rate `damage_repair_rate` = 0) can be used for simple modeling of damage repair (e.g., DNA damage response during a cycle damage checkpoint). 
-
-This release also includes an option to set the random number generator seed value, new capabilities to draw initial parameters from a random distribution, and support for user-defined custom functions the evaluated during cell division (which allow users to individually set properties of daughter cells, such as during asymmetric division). Beyond bug fixes, the release includes a systematic testing package, utilizing scripts and GitHub Actions for automated testing.
-
-We are grateful for contributions by Vincent Noël, Randy Heiland, Daniel Bergman, Heber Rocha, and Elmar Bucher in this release. 
+Version 1.15 adds new capabilities to resume from saved simulation states, with additional refinements in libRoadrunner integration (for SBML model support), improvements of built-in division and immune models, and bugfixes spanning several dozen pull requests since 2025. 
 
 **NOTE 1:** MacOS users need to define a PHYSICELL_CPP environment variable to specify their OpenMP-enabled g++. See the [Setup Guides](https://github.com/physicell-training/ws2023/blob/main/agenda.md#set-up-physicell) for details.
 
 **NOTE 2:** Windows users need to follow an updated (from v1.8) MinGW64 installation procedure. This will install an updated version of g++, plus libraries that are needed for some of the intracellular models. See the [Setup Guides](https://github.com/physicell-training/ws2023/blob/main/agenda.md#set-up-physicell) for details.
 
-### Major new features and changes in the 1.14.z versions
-#### 1.14.2
-+ In anticipation with the upcoming `PhysiGym` addon (for machine learning / reinforcement learning), it is now possible to run multiple consecutive episodes from a single PhysiCell model within a runtime. The episode sample project demonstrates this possibility.
+Please report any bugs or issues in Issues or in the PhysiCell community Slack workspace. Also, feel free to suggest new features in either location as well.
 
-#### 1.14.1 
-+ asymmetric division is now possible through the config file
-  + try the sample project with make `asymmetric-division-sample`
-  + on division, one (and only one) of the daughter cells can be assigned a new cell type
-  + set probabilities for each cell type in the config file
-  + control these probabilities with rules using the behavior `asymmetric division to [cell_type]`
-+ create full path to output folder if it does not exist
-+ write `random_seed` to `output/random_seed.txt` for reproducibility even when using `system_clock` for setting the seed
-+ copy the rules file(s) to the output folder and write the parsed rules (v3) `to cell_rules_parsed.csv` in the output folder
-+ preserve internalized substrates and conserved custom data on cell transformation
-+ default to 100% (instead of 0%) of internalized substrates being transferred on phagocytosis
-+ transfer `conserved` custom data on phagocytosis from eaten to eater cell
+We are grateful for contributions from 10 people who authored and/or reviewed dozens of PRs merged since release 1.14.2:
 
-#### 1.14.0 
-+ Introduced changes to Rules:
-  + `damage rate` (a part of `Cell_Integrity`) is now a generalized term for a rate of damage caused by non-attack means 
-  + `attack damage rate` means what `damage rate` used to mean: how fast an attacking cell deals damage to a target cell throughout the duration of the atttack
-  + `phagocytose dead cell` is replaced by death-model-specific rates:
-    + `phagocytose apoptotic cell`
-    + `phagocytose necrotic cell`
-    + `phagocytose other dead cell`
-+ New `Cell_Integrity` class in PhysiCell_phenotype.h. `damage` was moved from Cell_State into Cell_Integrity 
-  + the cancer-biorobots-sample `custom.cpp` was updated to reflect this change.
-+ `contact with dead cell` has been supplemented with additional (refined) signals `contact with apoptotic cell`, `contact with necrotic cell`, and `contact with other dead cell`
-+ Seed for random numbers: in the top most <options> tag of a config file (for options that apply to the overall simulation), there is now a <random_seed>. Traditionally, this has been provided in <user_parameters> and if it is still present there, it will override the one in <options>. Users are encouraged to migrate away from its use in <user_parameters> as this will likely be removed from sample projects in a future release.
-  + Setting as an integer will have the same behavior as the `user_parameter`
-      + <random_seed>0</random_seed>
-  + Setting as “”, “random”, or “system_clock” will use the system clock to set the random seed
-      + <random_seed />
-      + <random_seed></random_seed>
-      + <random_seed>random</random_seed>
-      + <random_seed>system_clock</random_seed>
-+ New option for a user-defined custom function for cell division. If provided, the custom function will receive pointers to the two daughter cells. A new sample project, `custom-division-sample`, is provided.
-+ Initial parameter distributions
-  + Users can now start cells with heterogeneity in any behavior or also the total volume
-  + For ease of access, in studio navigate to Cell Types > Misc > Parameter Distributions
-  + Five distributions supported:
-    + Uniform
-      + Set min and max; behavior ~ U(min, max)
-    + Log uniform
-      + Set min and max; z ~ U(log(min), log(max)); behavior ~ exp(z)
-      + Note: min and max are on the behavior scale, not the logarithmic scale
-    + Normal
-      + Set μ and σ; behavior ~ N(μ, σ)
-      + Optionally set lb, ub to impose lb <= behavior <= ub
-    + Log normal
-      + Set μ and σ; z ~ N(μ, σ); behavior ~ exp(z)
-      + Optionally set lb, ub to impose lb <= behavior <= ub
-      + Note: μ and σ are on the logarithmic scale
-      + Note: lb and ub are on the behavior scale
-    + Log10 normal
-      + Same as log normal, except behavior ~ 10^z
-      + Implemented because log10 values are more human-interpretable
-  + Can enforce that the base value is within the distribution to help constrain parameter sweeps
-  + “Enable” attributes make it easy to toggle on/off individual distributions or for an entire cell type
-+ MultiCellDS update:
-  + PhysiBoSS intracellular data is now part of data export
-  + Spring attachments are now part of data export
-  + Streamlined MultiCellDS with incorporation of more single-cell parameters/state variables
-+ Update to PhysiBoSS 2.2.3
-  + Added steepness parameter to output mapping, controlling the Hill coefficient used.
-  + Added use_for_dead parameter to input and output mapping, to define if this mapping should be used on dead cells.
-  + Added three new sample projects: 
-    + template_BM: adaptation of the template project of PhysiCell, with PhysiBoSS support
-    + physiboss-tutorial: three toy models presented in the PhysiBoSS tutorial ([10.48550/arXiv.2406.18371](https://doi.org/10.48550/arXiv.2406.18371)).
-    + physiboss-tutorial-invasion: update of the cancer invasion model by Ruscone et al., also presented in the PhysiBoSS tutorial.
-+ Update to PhysiMeSS 1.0.1
-  + Most parameters are now defined in custom_data, to make them specific to a cell definition. This introduces the possibility to have multiple types of fibers.
-+ Introducing experimental pre-compiled binaries, available via python beta/download_binary.py.
-+ Non-monotonic rules: a single signal can now both cause an increase *and* a decrease in a behavior for a cell type (bringing the implementation in better compliance with the specification at https://www.biorxiv.org/content/10.1101/2023.09.17.557982) 
-+ Initialize substrate initial conditions using a .mat or .csv file
-  + implemented in PhysiCell Studio; see output there for formatting of the csv
-+ Substrate heatmaps on SVGs improvements:
-  + set colormaps in the config file
-  + set the svg substrate color function by default for config-only based implementation
+**Contributors:** [@drbergman](https://github.com/drbergman), [@rheiland](https://github.com/rheiland), [@vincent-noel](https://github.com/vincent-noel), [@heberlr](https://github.com/heberlr), [@asmelko](https://github.com/asmelko), [@elmbeech](https://github.com/elmbeech), [@stivenson](https://github.com/stivenson), [@whahnsr](https://github.com/whahnsr), [@marcorusc](https://github.com/marcorusc), [@mathcancer](https://github.com/mathcancer) (with thanks to [@rb-arroyo](https://github.com/rb-arroyo), [@emcramer](https://github.com/emcramer), and [@AdrianneJennerQUT](https://github.com/AdrianneJennerQUT) for beta testing)
 
-### Minor new features and changes: 
-#### 1.14.2
-- [PR349](https://github.com/MathCancer/PhysiCell/pull/349) (minor improvement): `load_PhysiCell_config_file()` was split into `load_PhysiCell_config_file()` and `read_PhysiCell_config_file()` functions
-- [PR349](https://github.com/MathCancer/PhysiCell/pull/349) (minor improvement): `BioFVM BioFVM_microenvironment::initialize_microenvironment()` was split into `initialize_microenvironment()` and `set_microenvironment_initial_condition()` functions.
-- [PR349](https://github.com/MathCancer/PhysiCell/pull/349) (minor improvement): In `BioFVM/BioFVM_MultiCellDS.*`, a new `reset_BioFVM_substrates_initialized_in_dom()` function was added.
-- [PR349](https://github.com/MathCancer/PhysiCell/pull/349) (minor improvement): A new `BioFVM::BioFVM_basic_agent::reset_max_basic_agent_ID()` function was added. 
-- Switched `setup_cell_rules( void )` to output the full list of signals and behaviors with synonyms in `./output/dictionaries.txt` for fuller reference. 
-- Added new functions:
-  - `void display_signal_dictionary_with_synonyms( std::ostream& os )`
-  - `void display_response_dictionary_with_synonyms( std::ostream& os )`
-- Added `transition to X` and `transition to cell type N` as synonyms for the behavior `transform to X` (with synonym `transform to cell type X`), at the request of the cancer community who regard `transformation` as synonymous with `cancerous transformation`. (And `transition to X` is now the "primary" name for the behavior.) 
-- [PR352](https://github.com/MathCancer/PhysiCell/pull/352) (minor improvement): more robust macro to check for windows machines when creating directories
-- [PR353](https://github.com/MathCancer/PhysiCell/pull/353) (minor feature): Python script to download latest release of Studio (and create /studio).
+**GitHub Copilot** and **Claude Code** provided assistance with some of the PRs, for both code development and review.
 
-  To use it, go to the root directory and run:
+Note that new XML features may lag being incorporated into PhysiCell Studio.
 
-  ```
-  python beta/get_physicell.py
-  ```
+### Version 1.15.0 (25 Dec 2026): 
+Version 1.15.0 primarily introduces new capabilities to resume saved simulations, improved integration with libRoadrunner, refined control on placement of daughter cells at division, improvements to built-in immune functions, upgraded visualization, and substantial bug fixes. It is also an advance towards a faster release cadence planned for 2027. 
 
-  and then to run studio (with the template project):
+*** 
 
-  ```
-    make reset && make template && make
-    python studio/bin/studio.py & 
-  ```
-  
-#### 1.14.1
-- PhysiBoSS PDFs removed from repo, links provided in tutorial README.md
-- build binaries on release `published` instead of `created`
-- `beta/download_binary.py` gets PhysiCell Version 1.14.1
-- add reference to PhysiMeSS article
-- `make immune-function-sample` to make sample project showing new (1.14.0) phagocytosis and attack modules
-- add `rules_sample` to tests
-- test and build on macos-13 instead of macos-12 as that is being deprecated by GitHub actions
+### Major new features and changes in the 1.15.z versions
+#### 1.15.0
++ [PR399](https://github.com/MathCancer/PhysiCell/pull/399), [PR400](https://github.com/MathCancer/PhysiCell/pull/400): resume a simulation from a checkpoint
+  + select a MultiCellDS output file (`output0000N.xml`) as the starting point to continue a simulation
+  + see the sample `main.cpp` and README in `unit_tests/resume_sim`
+  + intracellular model state and state kept only in `custom.cpp` are not restored; `output*_graph.txt` is rebuilt at the next mechanics step
+  + resumed cells keep their own cycle model and phase, custom vector values, IDs (new cells get unique ones), and mechanics parameters ([PR437](https://github.com/MathCancer/PhysiCell/pull/437), [PR445](https://github.com/MathCancer/PhysiCell/pull/445), [PR446](https://github.com/MathCancer/PhysiCell/pull/446), [PR448](https://github.com/MathCancer/PhysiCell/pull/448), [PR449](https://github.com/MathCancer/PhysiCell/pull/449))
++ [PR362](https://github.com/MathCancer/PhysiCell/pull/362): libRoadrunner (SBML) values can be mapped to PhysiCell values in the config file, with no custom code
+  + **breaking change:** `<map>` elements now use `physicell_name` (any signal or behavior name) and require a `type` attribute: `input`, `output`, or `io`
+    + old: `<map PC_substrate="oxygen" sbml_species="Oxygen"></map>`
+    + new: `<map type="io" physicell_name="intracellular oxygen" sbml_species="Oxygen"></map>`
+  + old `PC_<key>` attribute names are still accepted
+  + see `sample_projects_intracellular/ode/ode_energy` for an example
++ [PR406](https://github.com/MathCancer/PhysiCell/pull/406): `beta/setup_libroadrunner.py` downloads recent libRoadrunner libraries and headers from [PhysiCell-Tools/intracellular_libs](https://github.com/PhysiCell-Tools/intracellular_libs/tree/main/ode) instead of very old ones from SourceForge
++ [PR363](https://github.com/MathCancer/PhysiCell/pull/363): every cell finishes `pre_update_intracellular` before any cell starts `post_update_intracellular`
++ [PR364](https://github.com/MathCancer/PhysiCell/pull/364): intracellular models now also update at t = 0
++ [PR447](https://github.com/MathCancer/PhysiCell/pull/447): `custom_data` is validated across cell definitions
+  + every cell definition must define the same `custom_data` variables; a mismatch or a duplicate name now stops the run with a clear error
+  + cell definitions after the first one get copies of the first one's `custom_data`
+  + new scripts in `/beta` (see `beta/README.md`): `check_custom_data*.py`, `xml_hier2flat.py` (turns a hierarchical config into a flat one), and an experimental `schema.xsd` with `check_schema_samples.py`
++ [PR383](https://github.com/MathCancer/PhysiCell/pull/383): new optional custom function `cell_division_direction_function`. If set, `divide()` uses the direction it returns (from parent to daughter) instead of a random one.
++ [PR424](https://github.com/MathCancer/PhysiCell/pull/424): each cell definition now has its own death-phase `duration` and `fixed_duration` (fixes [#199](https://github.com/MathCancer/PhysiCell/issues/199)). Before, the last cell definition parsed set these for all of them.
++ [PR422](https://github.com/MathCancer/PhysiCell/pull/422): attack links are now kept on both cells, like spring attachments
+  + new `state.attacked_by` list on the target, and new `begin_attack()` / `end_attack()` functions
+  + fixes a crash (use-after-free) when an attacked cell was deleted
++ [PR341](https://github.com/MathCancer/PhysiCell/pull/341): an attack in progress, and `total_damage_delivered`, now survive the attacker's transformation
++ [PR416](https://github.com/MathCancer/PhysiCell/pull/416): SVG cell colors
+  + no more 13-cell-type limit: extra types get distinct automatic colors (they used to be white)
+  + set a color per cell type with an optional `<cell_colors>` block in `<save><SVG>`, e.g. `<cell_color name="my_type">green</cell_color>`
+  + an unknown cell type name or an invalid SVG color stops the run with an error
++ [PR413](https://github.com/MathCancer/PhysiCell/pull/413): set the mechanics voxel size in the config file with `<mechanics_voxel_size>` in `<options>` (default 30); it is no longer hard-coded in `main.cpp`
++ [PR392](https://github.com/MathCancer/PhysiCell/pull/392): CMake support for all sample projects and the PhysiBoSS sample projects (`cmake -B build -S .` then `cmake --build build`)
++ [PR440](https://github.com/MathCancer/PhysiCell/pull/440): cell-cell interactions and spring attachments look up cell types by index instead of by name (about 13% faster in one benchmark; results unchanged)
 
-#### 1.14.0 
-+ Scripts in `/beta` to help with testing, both manually and via GitHub Actions: `test_build_samples.sh` and `test*.py`
-+ The Makefiles for all sample projects now do a recursive copy (`cp -r`) for files in the /config directory
-+ throw error if duplicate substrate or user_parameter name found
- 
-### Bugfixes: 
-#### 1.14.2 
-+ [PR350](https://github.com/MathCancer/PhysiCell/pull/350) (minor fix): use standard save event triggers in asymmetric division example
-+ [PR351](https://github.com/MathCancer/PhysiCell/pull/351) (minor fix): re-round template project cycle durations
+### Minor new features and changes:
+#### 1.15.0
+- [PR408](https://github.com/MathCancer/PhysiCell/pull/408): JPEG and GIF resolution can be set (`MAGICK_DENSITY`, `MAGICK_RESIZE_X`, `MAGICK_RESIZE_Y`), e.g. `make jpeg MAGICK_DENSITY=300`; `make gif` no longer uses the deprecated `magick convert`
+- [PR426](https://github.com/MathCancer/PhysiCell/pull/426): Makefiles track header dependencies (`-MMD -MP`), so editing a header triggers a rebuild
+- [PR453](https://github.com/MathCancer/PhysiCell/pull/453): the `template` project now turns on an empty `cells.csv` and empty cell rules
+- [PR367](https://github.com/MathCancer/PhysiCell/pull/367): exit with an error message (instead of throwing an exception) when asymmetric division probabilities sum to more than 1
+- [PR421](https://github.com/MathCancer/PhysiCell/pull/421): blank lines in `cells.csv` are skipped, and rows with too few columns give a clear error instead of a segfault
+- [PR403](https://github.com/MathCancer/PhysiCell/pull/403): MaBoSS update; PhysiBoSS now supports the Microsoft Visual Studio compiler (MSVC), and its tests are re-enabled
+- [PR454](https://github.com/MathCancer/PhysiCell/pull/454), [PR402](https://github.com/MathCancer/PhysiCell/pull/402), [PR398](https://github.com/MathCancer/PhysiCell/pull/398): GitHub Actions updates
+  - macOS 15 runners
+  - Windows MSYS2 builds use UCRT64 instead of MINGW64
+  - release assets are uploaded with the `gh` tool
+  - updated download links for the Windows static-build DLLs
+- [PR442](https://github.com/MathCancer/PhysiCell/pull/442): `beta/get_studio.py` handles Studio release names without the "v" prefix
+- [PR451](https://github.com/MathCancer/PhysiCell/pull/451): README note on the macOS ImageMagick font error
+- [PR382](https://github.com/MathCancer/PhysiCell/pull/382), [PR384](https://github.com/MathCancer/PhysiCell/pull/384): removed unused calculations (`old_position` in `Cell::update_position()`, `max_interactive_distance` in `standard_domain_edge_avoidance_interactions()`)
 
-#### 1.14.1
-- store value of `attack_duration` when parsing config file
-- set rules to Version 3.0 for all projects
-- store the `conserved` boolean when parsing `custom_data` in the config
-- when a cell dies, make sure it is removed from `neighbors` lists for all neighboring cells
-- use `std::stoul` in place of `std::stoi` to properly read in large ints for random seeds
-- use `std::ostringstream` to write voxel coordinates to avoid overflowing the buffer
-- fix `custom_division` `sample_project` so it does not require `random_seed` as a `user_parameter`
-- actually record `applies_to_dead` boolean for exported rules
-- initialize `total_attack_time = 0.0;` to avoid random initial values
-- update all sample projects to 1.14.x
-  - update phagocytosis parameters
-  - update attack parameters
-- remove extraneous call to `SeedRandom()` in PhysiBoSS cell lines project
-- do not let random detachment occur when one cell is attacking another
+### Bugfixes:
+#### 1.15.0
++ [PR452](https://github.com/MathCancer/PhysiCell/pull/452): cells that leave the domain are cut off from all other cells (new `Cell::isolate_from_domain()`), fixing a use-after-free and heap corruption
++ [PR429](https://github.com/MathCancer/PhysiCell/pull/429): `max_cell_interactive_distance_in_voxel` is updated whenever a cell moves, so neighbor lists are no longer out of date
++ [PR430](https://github.com/MathCancer/PhysiCell/pull/430): non-movable cells now get neighbor lists and simple pressure (their velocity is set to zero)
++ [PR428](https://github.com/MathCancer/PhysiCell/pull/428): fixed a race condition in `dynamic_spring_attachments()` (the spring list is now read under the lock)
++ [PR374](https://github.com/MathCancer/PhysiCell/pull/374): random detachment is blocked during an attack (fixes the 1.14.1 change, which checked in the wrong place); also fixed detachment loops that skipped the last attached cell
++ [PR387](https://github.com/MathCancer/PhysiCell/pull/387): the division direction is normalized, and parent and daughter each move half a radius (removes a shift in the center of mass)
++ [PR388](https://github.com/MathCancer/PhysiCell/pull/388): boundary repulsion handles cells on the diagonal and in the corners like all other cells
++ [PR443](https://github.com/MathCancer/PhysiCell/pull/443): fixed unrealistically large velocities for cells between PhysiMeSS fibres; adds test configs `test_2fibres.xml` and `fibre_rotating.xml`
++ [PR444](https://github.com/MathCancer/PhysiCell/pull/444): the saved cell `velocity` is the most recent velocity (it was always zero)
++ [PR348](https://github.com/MathCancer/PhysiCell/pull/348): fixed a segfault when saving output with 0 cells
++ [PR423](https://github.com/MathCancer/PhysiCell/pull/423): rules that refer to the same signal or behavior by different synonyms are combined into one rule (one used to silently overwrite the other)
++ [PR433](https://github.com/MathCancer/PhysiCell/pull/433): initialized a loop counter in `intialize_hypothesis_rulesets()`
++ [PR411](https://github.com/MathCancer/PhysiCell/pull/411): fixed the `contact with apoptotic cell`, `contact with necrotic cell`, and `contact with other dead cell` signals
++ [PR356](https://github.com/MathCancer/PhysiCell/pull/356): the `phagocytosis of X` synonym uses the cell type name instead of its ID
++ [PR417](https://github.com/MathCancer/PhysiCell/pull/417): CSV files with Windows (CRLF) line endings are read correctly on macOS and Linux (new `trim_cr()` utility)
++ [PR371](https://github.com/MathCancer/PhysiCell/pull/371): input files given with Windows paths are copied to the output folder
++ [PR393](https://github.com/MathCancer/PhysiCell/pull/393): an empty substrate `<colormap>` falls back to `YlOrRd` with a warning
++ [PR379](https://github.com/MathCancer/PhysiCell/pull/379): fixed the parameters of `UniformInShell`
++ [PR407](https://github.com/MathCancer/PhysiCell/pull/407): worms sample project applies changed secretion rates (`set_internal_uptake_constants`)
++ [PR434](https://github.com/MathCancer/PhysiCell/pull/434): interactions sample project compares the neighbor's type against `diff_type` (may change its output)
++ [PR458](https://github.com/MathCancer/PhysiCell/pull/458): bugfixes for intracellular cell cycles (with SBML / libRoadrunner)
 
-#### 1.14.0 
-+ `sample_projects_intracellular/ode/ode_energy/main.cpp` was updated to use `save_PhysiCell_to_MultiCellDS_v2`
-+ `Cell::convert_to_cell_definition` now retains the cell volume
-+ fix bug in storing rules that occasionally resulted in seg faults
-
-### Notices for intended changes that may affect backwards compatibility:
-+ Future releases may further refine `Cell_Integrity` with more specific forms of damage (and accompanying damage and repair rates).
-
-+ We intend to deprecate the unused phenotype variables `relative_maximum_attachment_distance`, `relative_detachment_distance`, and `maximum_attachment_rate` from `phenotype.mechanics.` 
-
-+ We intend to merge `Custom_Variable` and `Custom_Vector_Variable` in the future.  
-
-+ We may change the role of `operator()` and `operator[]` in `Custom_Variable` to more closely mirror the functionality in `Parameters<T>`. 
-
-+ Additional search functions (e.g., to find a substrate or a custom variable) will start to return -1 if no matches are found, rather than 0. 
- 
-+ We will change the timing of when `entry_function`s are executed within cycle models. Right now, they are evaluated immediately after the exit from the preceding phase (and prior to any cell division events), which means that only the parent cell executes it, rather than both daughter cells. Instead, we'll add an internal Boolean for "just exited a phase", and use this to execute the entry function at the next cycle call. This should make daughter cells independently execute the entry function. 
-
-+ We might make `trigger_death` clear out all the cell's functions, or at least add an option to do this. 
-
-+ We might change the behavior of copied Custom Data when a cell changes type (changes to a new cell definition). Currently, all custom data elements in a cell are overwritten based on those in the new cell definition. This is not the best behavior for custom data elements that represent state variables instead of type-dependent parameters. 
 
 ### Planned future improvements: 
 
 + Further XML-based simulation setup. 
 
-+ Read saved simulation states (as MultiCellDS digital snapshots)
-  
++ Refined grammar for simpler handling of rules involving decreasing signals 
+
++ Refined grammar for phenotypic hysteresis 
+
++ Built-in efferocytosis 
+
++ Further controll of cell orientation / polarization 
+
++ importable MultiCellDS-formatted digital cell definitions that bundle base phenotype, reference signal values, and perturbing rules. 
+
 + Create an angiogenesis sample project 
  
 + Create a small library of angiogenesis and vascularization codes as an optional standard module in ./modules (but not as a core component)

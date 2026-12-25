@@ -75,6 +75,7 @@
 #include <vector>
 #include <random>
 #include <chrono>
+#include <map>
 #include <unordered_map>
 
 #include "./PhysiCell_pugixml.h"
@@ -114,9 +115,15 @@ class PhysiCell_Settings
 	bool enable_legacy_saves = false; 
 
 	bool disable_automated_spring_adhesions = false; 
+
+	// legacy: keep cells that left the domain in all_cells (isolated) instead of removing them 
+	bool keep_out_of_domain_cells = false; 
 	
-	double SVG_save_interval = 60; 
-	bool enable_SVG_saves = true; 
+	double SVG_save_interval = 60;
+	bool enable_SVG_saves = true;
+
+	bool svg_cell_colors_specified = false;
+	std::map<std::string, std::string> svg_cell_colors_by_name;
 
 	bool enable_substrate_plot = false;
 	std::string substrate_to_monitor = "oxygen"; 
@@ -128,6 +135,9 @@ class PhysiCell_Settings
 	double intracellular_save_interval = 60; 
 	bool enable_intracellular_saves = false; 
 
+    // <options>
+	double mechanics_voxel_size = 30.0; 
+
 	// cell rules option
 	bool rules_enabled = false; 
 	std::string rules_protocol = "Cell Behavior Hypothesis Grammar (CBHG)"; 
@@ -136,6 +146,7 @@ class PhysiCell_Settings
 	PhysiCell_Settings();
 	
 	void read_from_pugixml( void ); 
+	void xml_sanity_check( void ); 
 };
 
 bool create_directories(const std::string &path);
@@ -174,7 +185,7 @@ class Parameter
 	
 	void operator=( T& rhs ); 
 	void operator=( T rhs ); 
-	void operator=( Parameter& p ); 
+	void operator=( const Parameter& p ); 
 };
 
 template <class T>

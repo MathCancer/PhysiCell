@@ -86,7 +86,8 @@
 #include <signal.h>  // for segfault
 
 #include <algorithm>
-#include <iterator> 
+#include <iterator>
+#include <set>
 
 namespace PhysiCell{
 
@@ -140,8 +141,11 @@ Cell_Definition::Cell_Definition()
 	// set up the default parameters 
 		// the default Cell_Parameters constructor should take care of this
 		
-	type = 0; 
-	name = "unnamed"; 
+	type = 0;
+	name = "unnamed";
+
+	parent_name = "";
+	parent_type_specified = false;
 
 	is_movable = true;
 
@@ -190,18 +194,20 @@ Cell_Definition::Cell_Definition( Cell_Definition& cd )
 	// set up the default parameters 
 		// the default Cell_Parameters constructor should take care of this
 		
-	type = cd.type; 
-	name = cd.name; 
-	 
+	type = cd.type;
+	name = cd.name;
+	parent_name = cd.parent_name;
+	parent_type_specified = cd.parent_type_specified;
+
 	parameters = cd.parameters;
-	custom_data = cd.custom_data; 
-	functions = cd.functions; 
-	phenotype = cd.phenotype; 
-	
-	// this is the whole reason we need ot make a copy constructor 
-	parameters.pReference_live_phenotype = &phenotype; 
-	
-	cell_definitions_by_index.push_back( this ); 
+	custom_data = cd.custom_data;
+	functions = cd.functions;
+	phenotype = cd.phenotype;
+
+	// this is the whole reason we need ot make a copy constructor
+	parameters.pReference_live_phenotype = &phenotype;
+
+	cell_definitions_by_index.push_back( this );
 	
 	return; 
 }
@@ -214,18 +220,20 @@ Cell_Definition& Cell_Definition::operator=( const Cell_Definition& cd )
 	// set up the default parameters 
 		// the default Cell_Parameters constructor should take care of this
 		
-	type = cd.type; 
-	name = cd.name; 
-	 
+	type = cd.type;
+	name = cd.name;
+	parent_name = cd.parent_name;
+	parent_type_specified = cd.parent_type_specified;
+
 	parameters = cd.parameters;
-	custom_data = cd.custom_data; 
-	functions = cd.functions; 
-	phenotype = cd.phenotype; 
-	
-	// this is the whole reason we need ot make a copy constructor 
-	parameters.pReference_live_phenotype = &phenotype; 
-	
-	// commented out on March 10, 2020 
+	custom_data = cd.custom_data;
+	functions = cd.functions;
+	phenotype = cd.phenotype;
+
+	// this is the whole reason we need ot make a copy constructor
+	parameters.pReference_live_phenotype = &phenotype;
+
+	// commented out on March 10, 2020
 	// cell_definitions_by_index.push_back( this ); 
 	
 	return *this; 
@@ -238,12 +246,15 @@ Cell_State::Cell_State()
 	neighbors.resize(0); 
 	spring_attachments.resize(0); 
 
+	attacked_by.resize(0);
+
 	orientation.resize( 3 , 0.0 ); 
 	
 	simple_pressure = 0.0; 
 	
 	attached_cells.clear(); 
 	spring_attachments.clear(); 
+	attacked_by.clear();
 	
 	number_of_nuclei = 1; 
 	
@@ -363,8 +374,10 @@ void Cell::advance_bundled_phenotype_functions( double dt_ )
 	// check for new death events 
 	if( phenotype.death.check_for_death( dt_ ) == true )
 	{
-		// if so, change the cycle model to the current death model 
-		phenotype.cycle.sync_to_cycle_model( phenotype.death.current_model() ); 
+		// if so, change the cycle model to the current death model, taking the
+		// parameters from this cell definition rather than from the shared model (#199) 
+		phenotype.cycle.sync_to_cycle_model( phenotype.death.current_model() , 
+			phenotype.death.current_model_data() ); 
 		
 		// also, turn off motility.
 		
@@ -457,6 +470,8 @@ Cell::~Cell()
 		{
 			// release any attached cells (as of 1.7.2 release)
 			this->remove_all_attached_cells(); 
+			this->remove_all_attackers();
+			this->remove_self_from_attacked();
 			// 1.11.0
 			this->remove_all_spring_attachments(); 
 
@@ -500,8 +515,10 @@ void Cell::start_death( int death_model_index )
 {
 	// set the death data struture to the indicated death model 
 	phenotype.death.trigger_death( death_model_index ); 
-	// change the cycle model to the current death model 
-	phenotype.cycle.sync_to_cycle_model( phenotype.death.current_model() ); 
+	// change the cycle model to the current death model, taking the parameters
+	// from this cell definition rather than from the shared model (#199) 
+	phenotype.cycle.sync_to_cycle_model( phenotype.death.current_model() , 
+		phenotype.death.current_model_data() ); 
 		
 	// turn off secretion, and reduce uptake by a factor of 10 
 	phenotype.secretion.set_all_secretion_to_zero();
@@ -549,8 +566,12 @@ Cell* Cell::divide( )
 	// phenotype.flagged_for_division = false; 
 	// phenotype.flagged_for_removal = false; 
 	
-	// make sure ot remove adhesions 
+	// make sure to remove adhesions 
 	remove_all_attached_cells(); 
+	// the springs below include the one holding an attack together, so end the
+	// attack rather than leave it spring-less
+	remove_all_attackers();
+	remove_self_from_attacked();
 	remove_all_spring_attachments(); 
 
 	// version 1.10.3: 
@@ -608,11 +629,26 @@ Cell* Cell::divide( )
 	normalize( &rand_vec ); 
 	rand_vec *= radius; // multiply direction times the displacement 
 	*/
-	
-	std::vector<double> rand_vec = cell_division_orientation(); 
-	rand_vec = rand_vec- phenotype.geometry.polarity*(rand_vec[0]*state.orientation[0]+ 
-		rand_vec[1]*state.orientation[1]+rand_vec[2]*state.orientation[2])*state.orientation;	
-	rand_vec *= phenotype.geometry.radius;
+
+	// direction to displace daughter cell
+	std::vector<double> rand_vec; 
+	if( this->functions.cell_division_direction_function )
+	{ 
+		rand_vec = this->functions.cell_division_direction_function( this ); 
+        if( default_microenvironment_options.simulate_2D == true )  // ensure vec in XY plane
+	        { rand_vec[2] = 0.0; }
+	}
+	else
+	{
+		rand_vec = cell_division_orientation(); 
+		// make it orthogonal to the cell's orientation
+		rand_vec = rand_vec- phenotype.geometry.polarity*(rand_vec[0]*state.orientation[0]+ 
+			rand_vec[1]*state.orientation[1]+rand_vec[2]*state.orientation[2])*state.orientation;	
+	}
+	// make sure it is a unit vector
+	normalize( &rand_vec );
+	// push the cells far enough apart to avoid strong overlap, but still maintain some overlap
+	rand_vec *= 0.5 * phenotype.geometry.radius;
 
 	child->assign_position(position[0] + rand_vec[0],
 						   position[1] + rand_vec[1],
@@ -620,8 +656,8 @@ Cell* Cell::divide( )
 						 
 	//change my position to keep the center of mass intact 
 	// and then see if I need to update my voxel index
-	static double negative_one_half = -0.5; 
-	axpy( &position, negative_one_half , rand_vec ); // position = position - 0.5*rand_vec; 
+	static double negative_one = -1.0; 
+	axpy( &position, negative_one , rand_vec ); // position = position - rand_vec; 
 
 	//If this cell has been moved outside of the boundaries, mark it as such.
 	//(If the child cell is outside of the boundaries, that has been taken care of in the assign_position function.)
@@ -639,10 +675,10 @@ Cell* Cell::divide( )
 	set_total_volume(phenotype.volume.total);
 	
 	// child->set_phenotype( phenotype ); 
+	// pAttackTarget was cleared above, so the daughter inherits a NULL one
 	child->phenotype = phenotype; 
 
     if (child->phenotype.intracellular){
-        child->phenotype.intracellular->start();
 		child->phenotype.intracellular->inherit(this);
 	}
 // #ifdef ADDON_PHYSIDFBA
@@ -660,6 +696,13 @@ Cell* Cell::divide( )
 
 	if( this->functions.cell_division_function )
 	{ this->functions.cell_division_function( this, child); }
+
+	// the division can place the parent or the daughter outside the domain
+	// (after the division function, so it cannot attach anything to an isolated cell)
+	if( is_out_of_domain )
+	{ isolate_from_domain(); }
+	if( child->is_out_of_domain )
+	{ child->isolate_from_domain(); }
 
 	return child;
 }
@@ -867,7 +910,7 @@ void Cell::update_position( double dt )
 	if( default_microenvironment_options.simulate_2D == true )
 	{ velocity[2] = 0.0; }
 	
-	std::vector<double> old_position(position); 
+	// std::vector<double> old_position(position); 
 	axpy( &position , d1 , velocity );  
 	axpy( &position , d2 , previous_velocity );  
 	// overwrite previous_velocity for future use 
@@ -931,7 +974,17 @@ void Cell::update_voxel_in_container()
 			container->add_agent_to_voxel(this, updated_current_mechanics_voxel_index);
 		}
 		current_mechanics_voxel_index=updated_current_mechanics_voxel_index;
+
+		// Update max_cell_interactive_distance_in_voxel if needed
+		if( get_container()->max_cell_interactive_distance_in_voxel[current_mechanics_voxel_index] < 
+			phenotype.geometry.radius * phenotype.mechanics.relative_maximum_adhesion_distance )
+		{
+			get_container()->max_cell_interactive_distance_in_voxel[current_mechanics_voxel_index] = phenotype.geometry.radius
+				* phenotype.mechanics.relative_maximum_adhesion_distance;
+		}
 	}
+
+	
 	
 	return; 
 }
@@ -1054,7 +1107,7 @@ void Cell::add_potentials(Cell* other_agent)
 		state.neighbors.push_back(other_agent); // move here in 1.10.2 so non-adhesive cells also added. 
 	}
 	/////////////////////////////////////////////////////////////////
-	if( fabs(temp_r) < 1e-16 )
+	if( fabs(temp_r) < 1e-16 || is_movable == false )
 	{ return; }
 	temp_r /= distance;
 	// for( int i = 0 ; i < 3 ; i++ ) 
@@ -1112,8 +1165,6 @@ Cell* create_cell( Cell_Definition& cd )
 	pNew->functions = cd.functions; 
 	
 	pNew->phenotype = cd.phenotype; 
-	if (pNew->phenotype.intracellular)
-		pNew->phenotype.intracellular->start();
 
 	pNew->is_movable = cd.is_movable; //  true;
 	pNew->is_out_of_domain = false;
@@ -1132,6 +1183,16 @@ void Cell::convert_to_cell_definition( Cell_Definition& cd )
 	Geometry cell_geometry = phenotype.geometry;
 	Molecular cell_molecular = phenotype.molecular;
 	Custom_Cell_Data cell_custom_data = custom_data;
+
+	// pAttackTarget is phenotype state, and the assignment below replaces it, so hold
+	// on to it and put it back afterwards. attacked_by and the spring are in state,
+	// which transformation preserves, so restoring pAttackTarget keeps the whole
+	// attack link intact -- matching attacks against this cell, which already persist.
+	Cell* cell_attack_target = phenotype.cell_interactions.pAttackTarget;
+	// a lifetime tally of this cell's own doing, so carry it across the transformation
+	// rather than restarting it partway through an attack that is still running
+	double cell_total_damage_delivered = phenotype.cell_interactions.total_damage_delivered;
+
 	// use the cell defaults; 
 	type = cd.type; 
 	type_name = cd.name; 
@@ -1151,6 +1212,8 @@ void Cell::convert_to_cell_definition( Cell_Definition& cd )
 	
 	phenotype.geometry = cell_geometry; // leave the geometry alone
 	phenotype.molecular.internalized_total_substrates = cell_molecular.internalized_total_substrates;
+	phenotype.cell_interactions.pAttackTarget = cell_attack_target; // leave any ongoing attack alone
+	phenotype.cell_interactions.total_damage_delivered = cell_total_damage_delivered;
 	
 	for( int nn = 0 ; nn < custom_data.variables.size() ; nn++ )
 	{
@@ -1198,6 +1261,8 @@ void delete_cell( int index )
 	
 	// release any attached cells (as of 1.7.2 release)
 	pDeleteMe->remove_all_attached_cells(); 
+	pDeleteMe->remove_all_attackers();
+	pDeleteMe->remove_self_from_attacked();
 	// 1.11.0 
 	pDeleteMe->remove_all_spring_attachments(); 
 
@@ -1232,6 +1297,8 @@ void delete_cell_original( int index ) // before June 11, 2020
 	
 	// release any attached cells (as of 1.7.2 release)
 	(*all_cells)[index]->remove_all_attached_cells(); 
+	(*all_cells)[index]->remove_all_attackers();
+	(*all_cells)[index]->remove_self_from_attacked();
 	// 1.11.0
 	(*all_cells)[index]->remove_all_spring_attachments(); 
 	
@@ -1335,132 +1402,136 @@ void Cell::ingest_cell( Cell* pCell_to_eat )
 	if( pCell_to_eat == this )
 	{ return; } 
 	
-	// don't ingest a cell that's already ingested 
-	if( pCell_to_eat->phenotype.volume.total < 1e-15 )
-	{ return; } 
-		
 	// make this thread safe 
 	#pragma omp critical
 	{
-		/*
-		if( pCell_to_eat->phenotype.death.dead == true )
-		{ std::cout << this->type_name << " (" << this << ")" << " eats dead " << pCell_to_eat->type_name << " (" << pCell_to_eat 
-			<< ") of size " << pCell_to_eat->phenotype.volume.total << std::endl; }
-		else
-		{ std::cout << this->type_name << " (" << this << ")" << " eats live " << pCell_to_eat->type_name << " (" << pCell_to_eat 
-			<< ") of size " << pCell_to_eat->phenotype.volume.total << std::endl; }
-		*/
+		// don't ingest a cell that's already ingested 
+		if( pCell_to_eat->phenotype.volume.total >= 1e-15 )
+		{ 
+			/*
+			if( pCell_to_eat->phenotype.death.dead == true )
+			{ std::cout << this->type_name << " (" << this << ")" << " eats dead " << pCell_to_eat->type_name << " (" << pCell_to_eat 
+				<< ") of size " << pCell_to_eat->phenotype.volume.total << std::endl; }
+			else
+			{ std::cout << this->type_name << " (" << this << ")" << " eats live " << pCell_to_eat->type_name << " (" << pCell_to_eat 
+				<< ") of size " << pCell_to_eat->phenotype.volume.total << std::endl; }
+			*/
 
-		// mark it as dead 
-		pCell_to_eat->phenotype.death.dead = true; 
-		// set secretion and uptake to zero 
-		pCell_to_eat->phenotype.secretion.set_all_secretion_to_zero( );  
-		pCell_to_eat->phenotype.secretion.set_all_uptake_to_zero( ); 
-		
-		// deactivate all custom function 
-		pCell_to_eat->functions.custom_cell_rule = NULL; 
-		pCell_to_eat->functions.update_phenotype = NULL; 
-		pCell_to_eat->functions.contact_function = NULL; 
-		pCell_to_eat->functions.cell_division_function = NULL; 
-		
-		// should set volume fuction to NULL too! 
-		pCell_to_eat->functions.volume_update_function = NULL; 
-
-		// set cell as unmovable and non-secreting 
-		pCell_to_eat->is_movable = false; 
-		pCell_to_eat->is_active = false; 
-
-		// absorb all the volume(s)
-
-		// absorb fluid volume (all into the cytoplasm) 
-		phenotype.volume.cytoplasmic_fluid += pCell_to_eat->phenotype.volume.fluid; 
-		pCell_to_eat->phenotype.volume.cytoplasmic_fluid = 0.0; 
-		
-		// absorb nuclear and cyto solid volume (into the cytoplasm) 
-		phenotype.volume.cytoplasmic_solid += pCell_to_eat->phenotype.volume.cytoplasmic_solid; 
-		pCell_to_eat->phenotype.volume.cytoplasmic_solid = 0.0; 
-		
-		phenotype.volume.cytoplasmic_solid += pCell_to_eat->phenotype.volume.nuclear_solid; 
-		pCell_to_eat->phenotype.volume.nuclear_solid = 0.0; 
-		
-		// consistency calculations 
-		
-		phenotype.volume.fluid = phenotype.volume.nuclear_fluid + 
-			phenotype.volume.cytoplasmic_fluid; 
-		pCell_to_eat->phenotype.volume.fluid = 0.0; 
-		
-		phenotype.volume.solid = phenotype.volume.cytoplasmic_solid + 
-			phenotype.volume.nuclear_solid; 
-		pCell_to_eat->phenotype.volume.solid = 0.0; 
-		
-		// no change to nuclear volume (initially) 
-		pCell_to_eat->phenotype.volume.nuclear = 0.0; 
-		pCell_to_eat->phenotype.volume.nuclear_fluid = 0.0; 
-		
-		phenotype.volume.cytoplasmic = phenotype.volume.cytoplasmic_solid + 
-			phenotype.volume.cytoplasmic_fluid; 
-		pCell_to_eat->phenotype.volume.cytoplasmic = 0.0; 
-		
-		phenotype.volume.total = phenotype.volume.nuclear + 
-			phenotype.volume.cytoplasmic; 
-		pCell_to_eat->phenotype.volume.total = 0.0; 
-
-		phenotype.volume.fluid_fraction = phenotype.volume.fluid / 
-			(  phenotype.volume.total + 1e-16 ); 
-		pCell_to_eat->phenotype.volume.fluid_fraction = 0.0; 
-
-		phenotype.volume.cytoplasmic_to_nuclear_ratio = phenotype.volume.cytoplasmic_solid / 
-			( phenotype.volume.nuclear_solid + 1e-16 );
+			// mark it as dead 
+			pCell_to_eat->phenotype.death.dead = true; 
+			// set secretion and uptake to zero 
+			pCell_to_eat->phenotype.secretion.set_all_secretion_to_zero( );  
+			pCell_to_eat->phenotype.secretion.set_all_uptake_to_zero( ); 
 			
-		// update corresponding BioFVM parameters (self-consistency) 
-		set_total_volume( phenotype.volume.total ); 
-		pCell_to_eat->set_total_volume( 0.0 ); 
-		
-		// absorb the internalized substrates 
-		
-		// multiply by the fraction that is supposed to be ingested (for each substrate) 
+			// deactivate all custom function 
+			pCell_to_eat->functions.custom_cell_rule = NULL; 
+			pCell_to_eat->functions.update_phenotype = NULL; 
+			pCell_to_eat->functions.contact_function = NULL; 
+			pCell_to_eat->functions.cell_division_function = NULL; 
+			pCell_to_eat->functions.cell_division_direction_function = NULL; 
+			
+			// should set volume fuction to NULL too! 
+			pCell_to_eat->functions.volume_update_function = NULL; 
 
-		*(pCell_to_eat->internalized_substrates) *= 
-			*(pCell_to_eat->fraction_transferred_when_ingested); // 
+			// set cell as unmovable and non-secreting 
+			pCell_to_eat->is_movable = false; 
+			pCell_to_eat->is_active = false; 
 
-		*internalized_substrates += *(pCell_to_eat->internalized_substrates); 
-		static int n_substrates = internalized_substrates->size(); 
-		pCell_to_eat->internalized_substrates->assign( n_substrates , 0.0 ); 	
+			// absorb all the volume(s)
 
-		// conserved quantitites in custom data during phagocytosis
-		// so that phagocyte cell absorbs the full amount from the engulfed cell;
-		for( int nn = 0 ; nn < custom_data.variables.size() ; nn++ )
-		{
-			if( custom_data.variables[nn].conserved_quantity == true )
+			// absorb fluid volume (all into the cytoplasm) 
+			phenotype.volume.cytoplasmic_fluid += pCell_to_eat->phenotype.volume.fluid; 
+			pCell_to_eat->phenotype.volume.cytoplasmic_fluid = 0.0; 
+			
+			// absorb nuclear and cyto solid volume (into the cytoplasm) 
+			phenotype.volume.cytoplasmic_solid += pCell_to_eat->phenotype.volume.cytoplasmic_solid; 
+			pCell_to_eat->phenotype.volume.cytoplasmic_solid = 0.0; 
+			
+			phenotype.volume.cytoplasmic_solid += pCell_to_eat->phenotype.volume.nuclear_solid; 
+			pCell_to_eat->phenotype.volume.nuclear_solid = 0.0; 
+			
+			// consistency calculations 
+			
+			phenotype.volume.fluid = phenotype.volume.nuclear_fluid + 
+				phenotype.volume.cytoplasmic_fluid; 
+			pCell_to_eat->phenotype.volume.fluid = 0.0; 
+			
+			phenotype.volume.solid = phenotype.volume.cytoplasmic_solid + 
+				phenotype.volume.nuclear_solid; 
+			pCell_to_eat->phenotype.volume.solid = 0.0; 
+			
+			// no change to nuclear volume (initially) 
+			pCell_to_eat->phenotype.volume.nuclear = 0.0; 
+			pCell_to_eat->phenotype.volume.nuclear_fluid = 0.0; 
+			
+			phenotype.volume.cytoplasmic = phenotype.volume.cytoplasmic_solid + 
+				phenotype.volume.cytoplasmic_fluid; 
+			pCell_to_eat->phenotype.volume.cytoplasmic = 0.0; 
+			
+			phenotype.volume.total = phenotype.volume.nuclear + 
+				phenotype.volume.cytoplasmic; 
+			pCell_to_eat->phenotype.volume.total = 0.0; 
+
+			phenotype.volume.fluid_fraction = phenotype.volume.fluid / 
+				(  phenotype.volume.total + 1e-16 ); 
+			pCell_to_eat->phenotype.volume.fluid_fraction = 0.0; 
+
+			phenotype.volume.cytoplasmic_to_nuclear_ratio = phenotype.volume.cytoplasmic_solid / 
+				( phenotype.volume.nuclear_solid + 1e-16 );
+				
+			// update corresponding BioFVM parameters (self-consistency) 
+			set_total_volume( phenotype.volume.total ); 
+			pCell_to_eat->set_total_volume( 0.0 ); 
+			
+			// absorb the internalized substrates 
+			
+			// multiply by the fraction that is supposed to be ingested (for each substrate) 
+
+			*(pCell_to_eat->internalized_substrates) *= 
+				*(pCell_to_eat->fraction_transferred_when_ingested); // 
+
+			*internalized_substrates += *(pCell_to_eat->internalized_substrates); 
+			static int n_substrates = internalized_substrates->size(); 
+			pCell_to_eat->internalized_substrates->assign( n_substrates , 0.0 ); 	
+
+			// conserved quantitites in custom data during phagocytosis
+			// so that phagocyte cell absorbs the full amount from the engulfed cell;
+			for( int nn = 0 ; nn < custom_data.variables.size() ; nn++ )
 			{
-				custom_data.variables[nn].value += 
-				pCell_to_eat->custom_data.variables[nn].value; 			
+				if( custom_data.variables[nn].conserved_quantity == true )
+				{
+					custom_data.variables[nn].value += 
+					pCell_to_eat->custom_data.variables[nn].value; 			
+				}
 			}
-		}
-		for( int nn = 0 ; nn < custom_data.vector_variables.size() ; nn++ )
-		{
-			if( custom_data.vector_variables[nn].conserved_quantity == true )
+			for( int nn = 0 ; nn < custom_data.vector_variables.size() ; nn++ )
 			{
-				custom_data.vector_variables[nn].value += 
-				pCell_to_eat->custom_data.vector_variables[nn].value; 
+				if( custom_data.vector_variables[nn].conserved_quantity == true )
+				{
+					custom_data.vector_variables[nn].value += 
+					pCell_to_eat->custom_data.vector_variables[nn].value; 
+				}
 			}
-		}
-		
-		// trigger removal from the simulation 
-		// pCell_to_eat->die(); // I don't think this is safe if it's in an OpenMP loop 
-		
-		// flag it for removal 
-		// pCell_to_eat->flag_for_removal(); 
+			
+			// trigger removal from the simulation 
+			// pCell_to_eat->die(); // I don't think this is safe if it's in an OpenMP loop 
+			
+			// flag it for removal 
+			// pCell_to_eat->flag_for_removal(); 
 
-		// remove all adhesions 
-		// pCell_to_eat->remove_all_attached_cells();
+			// remove all adhesions 
+			// pCell_to_eat->remove_all_attached_cells();
+		}
 		
 	}
 
-	// things that have their own thread safety 
+	// Teardown is deferred rather than done here. flag_for_removal() queues this
+	// cell, and the serial cells_ready_to_die -> die() -> delete_cell() pass does
+	// the same four steps off-thread. Doing them here means mutating other cells'
+	// lists from inside the mechanics parallel-for, where remove_all_* walks a
+	// vector unlocked while attach/detach_cell_as_spring edits it under the
+	// critical -- a real race, not a theoretical one. 
 	pCell_to_eat->flag_for_removal();
-	pCell_to_eat->remove_all_attached_cells();
-	pCell_to_eat->remove_all_spring_attachments();
 	
 	return; 
 }
@@ -1495,139 +1566,148 @@ void Cell::attack_cell( Cell* pCell_to_attack , double dt )
 
 void Cell::fuse_cell( Cell* pCell_to_fuse )
 {
-	// don't ingest a cell that's already fused or fuse self 
-	if( pCell_to_fuse->phenotype.volume.total < 1e-15 || this == pCell_to_fuse )
+	// don't fuse self 
+	if( this == pCell_to_fuse )
 	{ return; } 
-		
+	
 	// make this thread safe 
 	#pragma omp critical
 	{
+		// don't fuse a cell that's already fused or ingested
+		if( pCell_to_fuse->phenotype.volume.total >= 1e-15)
+		{ 
 
-		// set new position at center of volume 
-			// x_new = (vol_B * x_B + vol_S * x_S ) / (vol_B + vol_S )
-		
-		std::vector<double> new_position = position; // x_B
-		new_position *= phenotype.volume.total; // vol_B * x_B 
-		double total_volume = phenotype.volume.total; 
-		total_volume += pCell_to_fuse->phenotype.volume.total ;  
-
-		axpy( &new_position , pCell_to_fuse->phenotype.volume.total , pCell_to_fuse->position ); // vol_B*x_B + vol_S*x_S
-		new_position /= total_volume; // (vol_B*x_B+vol_S*x_S)/(vol_B+vol_S);
-
-		static double xL = get_default_microenvironment()->mesh.bounding_box[0];		 
-		static double xU = get_default_microenvironment()->mesh.bounding_box[3]; 
-
-		static double yL = get_default_microenvironment()->mesh.bounding_box[1];		 
-		static double yU = get_default_microenvironment()->mesh.bounding_box[4]; 
-
-		static double zL = get_default_microenvironment()->mesh.bounding_box[2];		 
-		static double zU = get_default_microenvironment()->mesh.bounding_box[5]; 
-
-		if( new_position[0] < xL || new_position[0] > xU || 
-		    new_position[1] < yL || new_position[1] > yU || 
-			new_position[2] < zL || new_position[2] > zU )
-		{
-			std::cout << "cell fusion at " << new_position << " violates domain bounds" << std::endl; 
-			std::cout << get_default_microenvironment()->mesh.bounding_box << std::endl << std::endl; 
-		}
-		position = new_position; 
-		update_voxel_in_container();
-
-		// set number of nuclei 
-
-		state.number_of_nuclei += pCell_to_fuse->state.number_of_nuclei; 
-
-		// absorb all the volume(s)
-
-		// absorb fluid volume (all into the cytoplasm) 
-		phenotype.volume.cytoplasmic_fluid += pCell_to_fuse->phenotype.volume.cytoplasmic_fluid; 
-		pCell_to_fuse->phenotype.volume.cytoplasmic_fluid = 0.0; 
-
-		phenotype.volume.nuclear_fluid += pCell_to_fuse->phenotype.volume.nuclear_fluid; 
-		pCell_to_fuse->phenotype.volume.nuclear_fluid = 0.0; 
-
-		// absorb nuclear and cyto solid volume (into the cytoplasm) 
-		phenotype.volume.cytoplasmic_solid += pCell_to_fuse->phenotype.volume.cytoplasmic_solid; 
-		pCell_to_fuse->phenotype.volume.cytoplasmic_solid = 0.0; 
-		
-		phenotype.volume.nuclear_solid += pCell_to_fuse->phenotype.volume.nuclear_solid; 
-		pCell_to_fuse->phenotype.volume.nuclear_solid = 0.0; 
-
-		// consistency calculations 
-		
-		phenotype.volume.fluid = phenotype.volume.nuclear_fluid + 
-			phenotype.volume.cytoplasmic_fluid; 
-		pCell_to_fuse->phenotype.volume.fluid = 0.0; 
-		
-		phenotype.volume.solid = phenotype.volume.cytoplasmic_solid + 
-			phenotype.volume.nuclear_solid; 
-		pCell_to_fuse->phenotype.volume.solid = 0.0; 
-		
-		phenotype.volume.nuclear = phenotype.volume.nuclear_fluid + 
-			phenotype.volume.nuclear_solid; 
-		pCell_to_fuse->phenotype.volume.nuclear = 0.0; 
-
-		phenotype.volume.cytoplasmic = phenotype.volume.cytoplasmic_fluid + 
-			phenotype.volume.cytoplasmic_solid; 
-		pCell_to_fuse->phenotype.volume.cytoplasmic = 0.0; 
-		
-		phenotype.volume.total = phenotype.volume.nuclear + 
-			phenotype.volume.cytoplasmic; 
-		pCell_to_fuse->phenotype.volume.total = 0.0; 
-
-		phenotype.volume.fluid_fraction = phenotype.volume.fluid / 
-			(  phenotype.volume.total + 1e-16 ); 
-		pCell_to_fuse->phenotype.volume.fluid_fraction = 0.0; 
-
-		phenotype.volume.cytoplasmic_to_nuclear_ratio = phenotype.volume.cytoplasmic_solid / 
-			( phenotype.volume.nuclear_solid + 1e-16 );
+			// set new position at center of volume 
+				// x_new = (vol_B * x_B + vol_S * x_S ) / (vol_B + vol_S )
 			
-		// update corresponding BioFVM parameters (self-consistency) 
-		set_total_volume( phenotype.volume.total ); 
-		pCell_to_fuse->set_total_volume( 0.0 ); 
+			std::vector<double> new_position = position; // x_B
+			new_position *= phenotype.volume.total; // vol_B * x_B 
+			double total_volume = phenotype.volume.total; 
+			total_volume += pCell_to_fuse->phenotype.volume.total ;  
 
-		// absorb the internalized substrates 
-		
-		*internalized_substrates += *(pCell_to_fuse->internalized_substrates); 
-		static int n_substrates = internalized_substrates->size(); 
-		pCell_to_fuse->internalized_substrates->assign( n_substrates , 0.0 ); 	
+			axpy( &new_position , pCell_to_fuse->phenotype.volume.total , pCell_to_fuse->position ); // vol_B*x_B + vol_S*x_S
+			new_position /= total_volume; // (vol_B*x_B+vol_S*x_S)/(vol_B+vol_S);
 
-		// set target volume(s)
+			static double xL = get_default_microenvironment()->mesh.bounding_box[0];		 
+			static double xU = get_default_microenvironment()->mesh.bounding_box[3]; 
 
-		phenotype.volume.target_solid_cytoplasmic += pCell_to_fuse->phenotype.volume.target_solid_cytoplasmic;
-		phenotype.volume.target_solid_nuclear += pCell_to_fuse->phenotype.volume.target_solid_nuclear;
-		
-		// trigger removal from the simulation 
-		// pCell_to_eat->die(); // I don't think this is safe if it's in an OpenMP loop 
-		
-		// flag it for removal 
-		// pCell_to_eat->flag_for_removal(); 
-		// mark it as dead 
-		pCell_to_fuse->phenotype.death.dead = true; 
-		// set secretion and uptake to zero 
-		pCell_to_fuse->phenotype.secretion.set_all_secretion_to_zero( );  
-		pCell_to_fuse->phenotype.secretion.set_all_uptake_to_zero( ); 
-		
-		// deactivate all custom function 
-		pCell_to_fuse->functions.custom_cell_rule = NULL; 
-		pCell_to_fuse->functions.update_phenotype = NULL; 
-		pCell_to_fuse->functions.contact_function = NULL; 
-		pCell_to_fuse->functions.cell_division_function = NULL; 
-		pCell_to_fuse->functions.volume_update_function = NULL; 
+			static double yL = get_default_microenvironment()->mesh.bounding_box[1];		 
+			static double yU = get_default_microenvironment()->mesh.bounding_box[4]; 
 
-		// remove all adhesions 
-		// pCell_to_eat->remove_all_attached_cells();
-		
-		// set cell as unmovable and non-secreting 
-		pCell_to_fuse->is_movable = false; 
-		pCell_to_fuse->is_active = false; 
+			static double zL = get_default_microenvironment()->mesh.bounding_box[2];		 
+			static double zU = get_default_microenvironment()->mesh.bounding_box[5]; 
+
+			if( new_position[0] < xL || new_position[0] > xU || 
+				new_position[1] < yL || new_position[1] > yU || 
+				new_position[2] < zL || new_position[2] > zU )
+			{
+				std::cout << "cell fusion at " << new_position << " violates domain bounds" << std::endl; 
+				std::cout << get_default_microenvironment()->mesh.bounding_box << std::endl << std::endl; 
+			}
+			position = new_position; 
+			update_voxel_in_container();
+
+			// set number of nuclei 
+
+			state.number_of_nuclei += pCell_to_fuse->state.number_of_nuclei; 
+
+			// absorb all the volume(s)
+
+			// absorb fluid volume (all into the cytoplasm) 
+			phenotype.volume.cytoplasmic_fluid += pCell_to_fuse->phenotype.volume.cytoplasmic_fluid; 
+			pCell_to_fuse->phenotype.volume.cytoplasmic_fluid = 0.0; 
+
+			phenotype.volume.nuclear_fluid += pCell_to_fuse->phenotype.volume.nuclear_fluid; 
+			pCell_to_fuse->phenotype.volume.nuclear_fluid = 0.0; 
+
+			// absorb nuclear and cyto solid volume (into the cytoplasm) 
+			phenotype.volume.cytoplasmic_solid += pCell_to_fuse->phenotype.volume.cytoplasmic_solid; 
+			pCell_to_fuse->phenotype.volume.cytoplasmic_solid = 0.0; 
+			
+			phenotype.volume.nuclear_solid += pCell_to_fuse->phenotype.volume.nuclear_solid; 
+			pCell_to_fuse->phenotype.volume.nuclear_solid = 0.0; 
+
+			// consistency calculations 
+			
+			phenotype.volume.fluid = phenotype.volume.nuclear_fluid + 
+				phenotype.volume.cytoplasmic_fluid; 
+			pCell_to_fuse->phenotype.volume.fluid = 0.0; 
+			
+			phenotype.volume.solid = phenotype.volume.cytoplasmic_solid + 
+				phenotype.volume.nuclear_solid; 
+			pCell_to_fuse->phenotype.volume.solid = 0.0; 
+			
+			phenotype.volume.nuclear = phenotype.volume.nuclear_fluid + 
+				phenotype.volume.nuclear_solid; 
+			pCell_to_fuse->phenotype.volume.nuclear = 0.0; 
+
+			phenotype.volume.cytoplasmic = phenotype.volume.cytoplasmic_fluid + 
+				phenotype.volume.cytoplasmic_solid; 
+			pCell_to_fuse->phenotype.volume.cytoplasmic = 0.0; 
+			
+			phenotype.volume.total = phenotype.volume.nuclear + 
+				phenotype.volume.cytoplasmic; 
+			pCell_to_fuse->phenotype.volume.total = 0.0; 
+
+			phenotype.volume.fluid_fraction = phenotype.volume.fluid / 
+				(  phenotype.volume.total + 1e-16 ); 
+			pCell_to_fuse->phenotype.volume.fluid_fraction = 0.0; 
+
+			phenotype.volume.cytoplasmic_to_nuclear_ratio = phenotype.volume.cytoplasmic_solid / 
+				( phenotype.volume.nuclear_solid + 1e-16 );
+				
+			// update corresponding BioFVM parameters (self-consistency) 
+			set_total_volume( phenotype.volume.total ); 
+			pCell_to_fuse->set_total_volume( 0.0 ); 
+
+			// absorb the internalized substrates 
+			
+			*internalized_substrates += *(pCell_to_fuse->internalized_substrates); 
+			static int n_substrates = internalized_substrates->size(); 
+			pCell_to_fuse->internalized_substrates->assign( n_substrates , 0.0 ); 	
+
+			// set target volume(s)
+
+			phenotype.volume.target_solid_cytoplasmic += pCell_to_fuse->phenotype.volume.target_solid_cytoplasmic;
+			phenotype.volume.target_solid_nuclear += pCell_to_fuse->phenotype.volume.target_solid_nuclear;
+			
+			// trigger removal from the simulation 
+			// pCell_to_eat->die(); // I don't think this is safe if it's in an OpenMP loop 
+			
+			// flag it for removal 
+			// pCell_to_eat->flag_for_removal(); 
+			// mark it as dead 
+			pCell_to_fuse->phenotype.death.dead = true; 
+			// set secretion and uptake to zero 
+			pCell_to_fuse->phenotype.secretion.set_all_secretion_to_zero( );  
+			pCell_to_fuse->phenotype.secretion.set_all_uptake_to_zero( ); 
+			
+			// deactivate all custom function 
+			pCell_to_fuse->functions.custom_cell_rule = NULL; 
+			pCell_to_fuse->functions.update_phenotype = NULL; 
+			pCell_to_fuse->functions.contact_function = NULL; 
+			pCell_to_fuse->functions.cell_division_function = NULL; 
+			pCell_to_fuse->functions.cell_division_direction_function = NULL; 
+			pCell_to_fuse->functions.volume_update_function = NULL; 
+
+			// remove all adhesions 
+			// pCell_to_eat->remove_all_attached_cells();
+			
+			// set cell as unmovable and non-secreting 
+			pCell_to_fuse->is_movable = false; 
+			pCell_to_fuse->is_active = false; 
+		}
 
 	}
 
 	// things that have their own thread safety 
+	// Teardown is deferred rather than done here. flag_for_removal() queues this
+	// cell, and the serial cells_ready_to_die -> die() -> delete_cell() pass does
+	// the same four steps off-thread. Doing them here means mutating other cells'
+	// lists from inside the mechanics parallel-for, where remove_all_* walks a
+	// vector unlocked while attach/detach_cell_as_spring edits it under the
+	// critical -- a real race, not a theoretical one. 
 	pCell_to_fuse->flag_for_removal();
-	pCell_to_fuse->remove_all_attached_cells();
-	pCell_to_fuse->remove_all_spring_attachments();
 
 	return; 
 }
@@ -1638,11 +1718,11 @@ void Cell::lyse_cell( void )
 	if( phenotype.volume.total < 1e-15 )
 	{ return; } 	
 	
+	// mark it as dead (before flagging, to match ingest_cell and fuse_cell)
+	phenotype.death.dead = true;
+
 	// flag for removal 
 	flag_for_removal(); // should be safe now 
-	
-	// mark it as dead 
-	phenotype.death.dead = true; 
 	
 	// set secretion and uptake to zero 
 	phenotype.secretion.set_all_secretion_to_zero( );  
@@ -1653,10 +1733,16 @@ void Cell::lyse_cell( void )
 	functions.update_phenotype = NULL; 
 	functions.contact_function = NULL; 
 	functions.cell_division_function = NULL; 
+	functions.cell_division_direction_function = NULL; 
 	
 	// remove all adhesions 
 	
-	remove_all_attached_cells(); 
+	// Teardown is deferred rather than done here. flag_for_removal() queues this
+	// cell, and the serial cells_ready_to_die -> die() -> delete_cell() pass does
+	// the same four steps off-thread. Doing them here means mutating other cells'
+	// lists from inside the mechanics parallel-for, where remove_all_* walks a
+	// vector unlocked while attach/detach_cell_as_spring edits it under the
+	// critical -- a real race, not a theoretical one. 
 	
 	// set volume to zero 
 	set_total_volume( 0.0 ); 
@@ -1750,13 +1836,27 @@ void display_ptr_as_bool( void (*ptr)(Cell*,Cell*), std::ostream& os )
 	os << "false"; 
 	return;
 }
+void display_ptr_as_bool( std::vector<double> (*ptr)(Cell*), std::ostream& os )
+{
+	if( ptr )
+	{ os << "true"; return; }
+	os << "false"; 
+	return;
+}
 
 void display_cell_definitions( std::ostream& os )
 {
 	for( int n=0; n < cell_definitions_by_index.size() ; n++ )
 	{
 		Cell_Definition* pCD = cell_definitions_by_index[n]; 
-		os << n << " :: type:" << pCD->type << " name: " << pCD->name << std::endl; 
+		os << n << " :: type:" << pCD->type << " name: " << pCD->name << std::endl;
+		if( pCD->parent_name.empty() )
+		{ os << "\t inherits from: none" << std::endl; }
+		else
+		{
+			os << "\t inherits from: " << pCD->parent_name
+			   << ( pCD->parent_type_specified ? " (parent_type)" : " (implicit default)" ) << std::endl;
+		}
 
 		// summarize cycle model 
 		if( pCD->phenotype.cycle.pCycle_Model != NULL )
@@ -1798,7 +1898,9 @@ void display_cell_definitions( std::ostream& os )
 			<< " with rate " << pCD->phenotype.death.rates[k] << " 1/min" << std::endl; 
 
 			Cycle_Model* pCM = (pCD->phenotype.death.models[k] ); 
-			Cycle_Data* pCMD = &(pCD->phenotype.death.models[k]->data ); 
+			// phases and links come from the shared model, but the parameters are
+			// per-definition now, so take those from model_data (#199) 
+			Cycle_Data* pCMD = &(pCD->phenotype.death.model_data[k] ); 
 
 			
 			os << "\t\tdeath phase transitions: " << std::endl 
@@ -1835,6 +1937,8 @@ void display_cell_definitions( std::ostream& os )
 		os << "\t\t contact function: "; display_ptr_as_bool( pCF->contact_function , std::cout ); 
 		os << std::endl; 
 		os << "\t\t cell division function: "; display_ptr_as_bool( pCF->cell_division_function , std::cout ); 
+		os << std::endl; 
+		os << "\t\t cell division direction function: "; display_ptr_as_bool( pCF->cell_division_direction_function , std::cout ); 
 		os << std::endl; 
 		
 		// summarize motility 
@@ -1900,11 +2004,18 @@ void display_cell_definitions( std::ostream& os )
 		{
 			os << "\t\t" << pCCD->vector_variables[k] << std::endl; 
 		}
-		os << "\t\t\tNOTE: custom vector data will eventually be merged with custom data" << std::endl; 
-			
+		os << "\t\t\tNOTE: custom vector data will eventually be merged with custom data" << std::endl;
+
 	}
-	
-	return; 
+
+	// Every cell definition must end up with the same custom_data variables, or the .mat output
+	// and the custom signals/behaviors get misaligned. Every cell definition is first copied from
+	// its parent (parent_type, or else the default cell definition), so a <custom_data> block may
+	// leave out variables it inherits: compare the variables each cell definition ends up with.
+	if( !validate_inherited_custom_data_variable_names() )
+	{ exit(-1); }
+
+	return;
 }
 
 Cell_Definition* find_cell_definition( std::string search_string )
@@ -2029,8 +2140,12 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 		
 		// but recover the name and ID (type)
 		pCD->name = cd_node.attribute("name").value();
-		pCD->type = cd_node.attribute("ID").as_int(); 
-	} 
+		pCD->type = cd_node.attribute("ID").as_int();
+	}
+
+	// record the inheritance (set after the copy above, which would carry over the parent's own values)
+	pCD->parent_name = ( pParent != NULL ) ? pParent->name : "";
+	pCD->parent_type_specified = ( pParent != NULL && !use_default_as_parent_without_specifying );
 
 	/* bugfix on April 24, 2022 */ 
 	// If we copied from cell_defaults and also wrote 
@@ -2228,8 +2343,9 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 				
 				// set the transition rate 
 				pCD->phenotype.cycle.data.transition_rate(start,end) = value; 
-				// set it to fixed / non-fixed 
-				pCD->phenotype.cycle.model().phase_link(start,end).fixed_duration = fixed; 
+				// set it to fixed / non-fixed -- into this definition's own data, not
+				// the shared Cycle_Model (#199) 
+				pCD->phenotype.cycle.data.fixed_duration(start,end) = fixed; 
 				
 				node = node.next_sibling( "rate" ); 
 			}
@@ -2257,7 +2373,7 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 				// set the transition rate 
 				pCD->phenotype.cycle.data.exit_rate(start) = 1.0 / (value+1e-16); 
 				// set it to fixed / non-fixed 
-				pCD->phenotype.cycle.model().phase_links[start][0].fixed_duration = fixed; 
+				pCD->phenotype.cycle.data.exit_fixed_duration(start) = fixed; 
 				
 				node = node.next_sibling( "duration" ); 
 			}
@@ -2486,9 +2602,10 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 					double value = xml_get_my_double_value( node1 ); 
 					
 					// set the transition rate 
-					pCD->phenotype.death.models[death_index]->transition_rate(start,end) = value; 
-					// set it to fixed / non-fixed 
-					pCD->phenotype.death.models[death_index]->phase_link(start,end).fixed_duration = fixed; 
+					pCD->phenotype.death.model_data[death_index].transition_rate(start,end) = value; 
+					// set it to fixed / non-fixed -- into this definition's own copy, not
+					// the shared Cycle_Model (#199) 
+					pCD->phenotype.death.model_data[death_index].fixed_duration(start,end) = fixed; 
 					
 					node1 = node1.next_sibling( "rate" ); 
 				}
@@ -2510,10 +2627,11 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 					double value = xml_get_my_double_value( node ); 
 					
 					// set the transition rate 
-					pCD->phenotype.death.models[death_index]->data.exit_rate(start) 
+					pCD->phenotype.death.model_data[death_index].exit_rate(start) 
 						= 1.0 / (value+1e-16); 
-					// set it to fixed / non-fixed 
-					pCD->phenotype.death.models[death_index]->phase_links[start][0].fixed_duration 
+					// set it to fixed / non-fixed -- into this definition's own copy, not
+					// the shared Cycle_Model (#199) 
+					pCD->phenotype.death.model_data[death_index].exit_fixed_duration(start) 
 						= fixed; 
 					
 					node = node.next_sibling( "duration" ); 
@@ -3144,18 +3262,16 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 			// If it has already be copied
 			if (pParent != NULL && pParent->phenotype.intracellular != NULL) 
             {
-                // std::cout << "------ " << __FUNCTION__ << ": copying another\n";
 				pCD->phenotype.intracellular->initialize_intracellular_from_pugixml(node);
             }	
 			// Otherwise we need to create a new one
 			else 
             {
-                std::cout << "\n------ " << __FUNCTION__ << ": creating new RoadRunnerIntracellular\n";
 				RoadRunnerIntracellular* pIntra = new RoadRunnerIntracellular(node);
 				pCD->phenotype.intracellular = pIntra->getIntracellularModel();
-                pCD->phenotype.intracellular->validate_PhysiCell_tokens(pCD->phenotype);
-                pCD->phenotype.intracellular->validate_SBML_species();
 			}
+			pCD->phenotype.intracellular->validate_PhysiCell_tokens(pCD->phenotype);
+			pCD->phenotype.intracellular->validate_SBML_species();
 		}
 #endif
 
@@ -3180,12 +3296,23 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 
 	// set up custom data 
 	node = cd_node.child( "custom_data" );
-	pugi::xml_node node1 = node.first_child(); 
+	pugi::xml_node node1 = node.first_child();
+	std::set<std::string> names_in_this_block;
 	while( node1 )
 	{
-		// name of teh custom data 
-		std::string name = xml_get_my_name( node1 ); 
-		
+		// name of the custom data
+		std::string name = xml_get_my_name( node1 );
+
+		// a repeated name would silently overwrite the earlier value (or, if one is a scalar
+		// and the other a vector, create two variables with the same name)
+		if( names_in_this_block.count( name ) )
+		{
+			std::cout << "ERROR: <custom_data> of cell definition \"" << pCD->name << "\" lists \""
+				<< name << "\" more than once. Each variable name may appear only once." << std::endl << std::endl;
+			exit(-1);
+		}
+		names_in_this_block.insert( name );
+
 		// units 
 		std::string units = node1.attribute( "units").value(); 		
 		std::vector<double> values; // ( length, 0.0 ); 
@@ -3194,8 +3321,16 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 		bool conserved = node1.attribute( "conserved").as_bool(); 
 
 		// get value(s)
-		std::string str_values = xml_get_my_string_value( node1 ); 
-		csv_to_vector( str_values.c_str() , values ); 
+		std::string str_values = xml_get_my_string_value( node1 );
+		// an empty value would become a zero-length vector variable (and csv_to_vector does not
+		// handle text without any number), so require at least one number
+		if( str_values.find_first_of( "0123456789" ) == std::string::npos )
+		{
+			std::cout << "ERROR: <custom_data> variable \"" << name << "\" of cell definition \""
+				<< pCD->name << "\" has no value. Give it a number (or a comma-separated list for a vector)." << std::endl;
+			exit(-1);
+		}
+		csv_to_vector( str_values.c_str() , values );
 		
 		// add variable if cell defaults  
 		// if the custom data is not yet found, add it 
@@ -3237,9 +3372,151 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 	return pCD;
 }
 
+// The custom_data layout of one cell definition: its scalar variable names and its vector
+// variable names and lengths, in order. The .mat output uses the first cell's layout for every
+// cell, so every cell definition must have exactly the same layout.
+struct Custom_Data_Layout
+{
+	std::string cell_definition_name;
+	std::vector<std::string> scalar_names;
+	std::vector<std::string> vector_names;
+	std::vector<int> vector_lengths;
+};
+
+static Custom_Data_Layout get_custom_data_layout( Cell_Definition* pCD )
+{
+	Custom_Data_Layout layout;
+	layout.cell_definition_name = pCD->name;
+	for( int k = 0 ; k < pCD->custom_data.variables.size() ; k++ )
+	{ layout.scalar_names.push_back( pCD->custom_data.variables[k].name ); }
+	for( int k = 0 ; k < pCD->custom_data.vector_variables.size() ; k++ )
+	{
+		layout.vector_names.push_back( pCD->custom_data.vector_variables[k].name );
+		layout.vector_lengths.push_back( pCD->custom_data.vector_variables[k].value.size() );
+	}
+	return layout;
+}
+
+// "name" for a scalar, "name (vector of length L)" for a vector
+static std::string describe_custom_data_variable( const Custom_Data_Layout& layout, const std::string& name )
+{
+	for( int k = 0 ; k < layout.vector_names.size() ; k++ )
+	{
+		if( layout.vector_names[k] == name )
+		{ return name + " (vector of length " + std::to_string( layout.vector_lengths[k] ) + ")"; }
+	}
+	return name;
+}
+
+static std::string join_names( const std::vector<std::string>& names )
+{
+	std::string out;
+	for( int k = 0 ; k < names.size() ; k++ )
+	{ out += ( k > 0 ? ", " : "" ) + names[k]; }
+	return out;
+}
+
+// Return the problems with one cell definition's layout compared to the reference layout
+// (pass the reference as both arguments to check it on its own).
+static std::vector<std::string> compare_custom_data_layouts( const Custom_Data_Layout& reference, const Custom_Data_Layout& layout )
+{
+	std::vector<std::string> problems;
+
+	// a name used for both a scalar and a vector variable
+	std::set<std::string> scalars( layout.scalar_names.begin() , layout.scalar_names.end() );
+	for( int k = 0 ; k < layout.vector_names.size() ; k++ )
+	{
+		if( scalars.count( layout.vector_names[k] ) )
+		{ problems.push_back( "both a scalar and a vector: " + layout.vector_names[k] ); }
+	}
+	if( &reference == &layout )
+	{ return problems; }
+
+	// missing, extra, and scalar/vector or vector length differences (by description)
+	std::vector<std::string> ref_all = reference.scalar_names;
+	ref_all.insert( ref_all.end() , reference.vector_names.begin() , reference.vector_names.end() );
+	std::vector<std::string> all = layout.scalar_names;
+	all.insert( all.end() , layout.vector_names.begin() , layout.vector_names.end() );
+	std::set<std::string> ref_set( ref_all.begin() , ref_all.end() );
+	std::set<std::string> set( all.begin() , all.end() );
+
+	for( const std::string& name : ref_set )
+	{
+		if( set.count( name ) == 0 )
+		{ problems.push_back( "missing: " + describe_custom_data_variable( reference, name ) ); }
+		else
+		{
+			std::string ref_desc = describe_custom_data_variable( reference, name );
+			std::string desc = describe_custom_data_variable( layout, name );
+			if( ref_desc != desc )
+			{ problems.push_back( "differs: " + desc + " here, but " + ref_desc + " in the first cell definition" ); }
+		}
+	}
+	for( const std::string& name : set )
+	{
+		if( ref_set.count( name ) == 0 )
+		{ problems.push_back( "extra:   " + describe_custom_data_variable( layout, name ) ); }
+	}
+
+	// same variables, but in a different order: the output would put values under the wrong names
+	if( problems.empty() && layout.scalar_names != reference.scalar_names )
+	{ problems.push_back( "different order: " + join_names( layout.scalar_names ) + " (first cell definition: " + join_names( reference.scalar_names ) + ")" ); }
+	if( problems.empty() && layout.vector_names != reference.vector_names )
+	{ problems.push_back( "different vector order: " + join_names( layout.vector_names ) + " (first cell definition: " + join_names( reference.vector_names ) + ")" ); }
+
+	return problems;
+}
+
+// Compare each cell definition's custom_data layout against the first, print any problems,
+// and return true if they all match.
+static bool report_custom_data_mismatches( const std::vector<Custom_Data_Layout>& layouts )
+{
+	if( layouts.empty() )
+	{ return true; }
+
+	const Custom_Data_Layout& reference = layouts[0];
+
+	bool valid = true;
+	for( int n = 0 ; n < layouts.size() ; n++ )
+	{
+		std::vector<std::string> problems = compare_custom_data_layouts( reference, layouts[n] );
+		if( problems.empty() )
+		{ continue; }
+
+		if( valid )
+		{
+			std::cout << std::endl << "ERROR: Every <cell_definition> must end up with the same <custom_data> variables" << std::endl
+					  << "       (same names, each a scalar or a vector of the same length, in the same order)." << std::endl
+					  << "       Comparing each cell definition's variables (its own plus those inherited from its parent)" << std::endl
+					  << "       against the first cell definition (\"" << reference.cell_definition_name << "\"):" << std::endl;
+		}
+		valid = false;
+
+		std::cout << "  cell definition \"" << layouts[n].cell_definition_name << "\":" << std::endl;
+		for( int k = 0 ; k < problems.size() ; k++ )
+		{ std::cout << "    " << problems[k] << std::endl; }
+	}
+
+	if( !valid )
+	{
+		std::cout << "\n    Define every custom_data variable in the first (ID=\"0\") cell definition." << std::endl;
+		std::cout << "    All other cell definitions will inherit those same custom data variables and initial values." << std::endl;
+		std::cout << "    If you need to change the initial values in other cell definitions, do so in each of them."  << std::endl << std::endl;
+	}
+	return valid;
+}
+
+bool validate_inherited_custom_data_variable_names( void )
+{
+	std::vector<Custom_Data_Layout> layouts;
+	for( int n = 0 ; n < cell_definitions_by_index.size() ; n++ )
+	{ layouts.push_back( get_custom_data_layout( cell_definitions_by_index[n] ) ); }
+	return report_custom_data_mismatches( layouts );
+}
+
 void initialize_cell_definitions_from_pugixml( pugi::xml_node root )
 {
-	pugi::xml_node node_options; 
+	pugi::xml_node node_options;
 	
 	node_options = xml_find_node( root , "options" ); 
 	if( node_options )
@@ -3281,6 +3558,9 @@ void initialize_cell_definitions_from_pugixml( pugi::xml_node root )
 //	build_cell_definitions_maps(); 
 //	display_cell_definitions( std::cout ); 
 	
+	// settings and cell definitions are now parsed, so check them for questionable values 
+	PhysiCell_settings.xml_sanity_check(); 
+
 	return; 
 }	
 
@@ -3419,6 +3699,33 @@ void Cell::remove_all_attached_cells( void )
 	return; 
 }
 
+void Cell::isolate_from_domain( void )
+{
+	// same link cleanup as delete_cell()
+	remove_all_attached_cells();
+	remove_all_attackers();
+	remove_self_from_attacked();
+	remove_all_spring_attachments();
+	remove_self_from_all_neighbors();
+	state.neighbors.clear();
+
+	// leave the mechanics grid so in-domain cells no longer find it as a neighbor
+	// (internalized substrates are not released: the cell is kept, and its
+	// microenvironment voxel index can be -1)
+	if( current_mechanics_voxel_index >= 0 )
+	{
+		container->remove_agent_from_voxel( this, current_mechanics_voxel_index );
+		container->add_agent_to_outer_voxel( this );
+		current_mechanics_voxel_index = -1;
+	}
+
+	// keep the out-of-domain flags in sync
+	is_out_of_domain = true;
+	is_active = false;
+	is_movable = false;
+	return;
+}
+
 void Cell::remove_all_spring_attachments( void )
 {
 	{
@@ -3431,6 +3738,78 @@ void Cell::remove_all_spring_attachments( void )
 		state.spring_attachments.clear(); 
 	}
 	return; 
+}
+
+void Cell::add_attacker( Cell* pAddMe )
+{
+	#pragma omp critical
+	{
+		if( std::find( state.attacked_by.begin() , state.attacked_by.end() , pAddMe )
+			== state.attacked_by.end() )
+		{ state.attacked_by.push_back( pAddMe ); }
+	}
+	return;
+}
+
+void Cell::remove_attacker( Cell* pRemoveMe )
+{
+	#pragma omp critical
+	{
+		auto search = std::find( state.attacked_by.begin() , state.attacked_by.end() , pRemoveMe );
+		if( search != state.attacked_by.end() )
+		{
+			// copy last entry over it, then shrink by one
+			*search = state.attacked_by.back();
+			state.attacked_by.pop_back();
+		}
+	}
+	return;
+}
+
+void Cell::remove_all_attackers( void )
+{
+	// Swap the list out under the same lock add_attacker / remove_attacker use, then
+	// walk the local copy. Holding the lock across the loop is not an option:
+	// detach_cells_as_spring() takes the same unnamed critical and OpenMP criticals
+	// are not reentrant, so that would deadlock.
+	std::vector<Cell*> attackers;
+	#pragma omp critical
+	{ attackers.swap( state.attacked_by ); }
+
+	for( int i = 0; i < attackers.size() ; i++ )
+	{
+		Cell* pAttacker = attackers[i];
+		if( pAttacker->phenotype.cell_interactions.pAttackTarget == this )
+		{ pAttacker->phenotype.cell_interactions.pAttackTarget = NULL; }
+		detach_cells_as_spring( pAttacker , this );
+	}
+	return;
+}
+
+bool Cell::is_attacked_by( Cell* pCell )
+{
+	bool found = false;
+	#pragma omp critical
+	{
+		found = std::find( state.attacked_by.begin() , state.attacked_by.end() , pCell )
+			!= state.attacked_by.end();
+	}
+	return found;
+}
+
+void Cell::remove_self_from_attacked( void )
+{
+	Cell* pTarget = phenotype.cell_interactions.pAttackTarget;
+	if( pTarget == NULL )
+	{ return; }
+	phenotype.cell_interactions.pAttackTarget = NULL;
+	pTarget->remove_attacker( this );
+	// mutual attackers share one spring, so only drop it once both are done.
+	// "does pTarget attack me?" is asked of our own attacked_by, which we can lock,
+	// rather than by reading pTarget's pAttackTarget unsynchronised.
+	if( !is_attacked_by( pTarget ) )
+	{ detach_cells_as_spring( this , pTarget ); }
+	return;
 }
 
 
@@ -3459,6 +3838,39 @@ void detach_cells_as_spring( Cell* pCell_1 , Cell* pCell_2 )
 {
 	pCell_1->detach_cell_as_spring( pCell_2 );
 	pCell_2->detach_cell_as_spring( pCell_1 );
+	return;
+}
+
+void begin_attack( Cell* pAttacker , Cell* pTarget )
+{
+	// no self-attack, and nothing to do without both ends
+	if( pAttacker == NULL || pTarget == NULL || pAttacker == pTarget )
+	{ return; }
+
+	// a cell attacks at most one target at a time. if it is already attacking
+	// something, close that attack out cleanly rather than orphaning the link.
+	if( pAttacker->phenotype.cell_interactions.pAttackTarget != NULL )
+	{ pAttacker->remove_self_from_attacked(); }
+
+	pAttacker->phenotype.cell_interactions.pAttackTarget = pTarget;
+	pTarget->add_attacker( pAttacker );
+	// spring-link these cells
+	attach_cells_as_spring( pAttacker , pTarget );
+	return;
+}
+
+void end_attack( Cell* pAttacker , Cell* pTarget )
+{
+	if( pAttacker == NULL || pTarget == NULL )
+	{ return; }
+
+	if( pAttacker->phenotype.cell_interactions.pAttackTarget == pTarget )
+	{ pAttacker->phenotype.cell_interactions.pAttackTarget = NULL; }
+	pTarget->remove_attacker( pAttacker );
+	// two cells can attack each other, and attach_cell_as_spring dedupes, so the
+	// two attacks share ONE spring. Only drop it once nobody still needs it.
+	if( !pAttacker->is_attacked_by( pTarget ) )
+	{ detach_cells_as_spring( pAttacker , pTarget ); }
 	return; 
 }
 

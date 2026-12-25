@@ -119,10 +119,15 @@ class Cell_Definition
 {
  private:
  public: 
-	int type; 
-	std::string name; 
+	int type;
+	std::string name;
 
-	bool is_movable; 
+	// cell definition this one inherited from when parsed from XML ("" if none), and
+	// whether that parent was named with a "parent_type" attribute (vs. implicitly the default)
+	std::string parent_name;
+	bool parent_type_specified;
+
+	bool is_movable;
  
 	Microenvironment* pMicroenvironment; 
 	
@@ -144,6 +149,10 @@ class Cell_State
  public:
 	std::vector<Cell*> attached_cells; 
 	std::vector<Cell*> spring_attachments; 
+
+	// reverse of phenotype.cell_interactions.pAttackTarget. in state, not
+	// phenotype, so it survives convert_to_cell_definition()
+	std::vector<Cell*> attacked_by;
 
 	std::vector<Cell*> neighbors; 
 	std::vector<double> orientation;
@@ -239,6 +248,17 @@ class Cell : public Basic_Agent
 	void detach_cell_as_spring( Cell* pRemoveMe ); // done 
 	void remove_all_spring_attachments( void ); // done 
 
+	void add_attacker( Cell* pAddMe ); // pAddMe has started attacking me
+	void remove_attacker( Cell* pRemoveMe ); // pRemoveMe has stopped attacking me
+	// call these wherever remove_all_spring_attachments() is called
+	void remove_all_attackers( void ); // everyone attacking me stops
+	void remove_self_from_attacked( void ); // I stop attacking whomever I attack
+	bool is_attacked_by( Cell* pCell ); // is pCell currently attacking me?
+
+	// for a cell that has left the domain: break all links to other cells (as in
+	// delete_cell) and remove it from the mechanics grid, but keep it in all_cells
+	void isolate_from_domain( void );
+
 	// I want to eventually deprecate this, by ensuring that 
 	// critical BioFVM and PhysiCell data elements are synced when they are needed 
 	
@@ -285,8 +305,13 @@ Cell_Definition& get_cell_definition( std::string search_string ); // done
 Cell_Definition& get_cell_definition( int search_type );  
 
 Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node ); 
-void initialize_cell_definitions_from_pugixml( pugi::xml_node root ); 
+void initialize_cell_definitions_from_pugixml( pugi::xml_node root );
 void initialize_cell_definitions_from_pugixml( void );
+
+// Returns true if every parsed cell definition ends up (after inheritance from its parent_type or
+// the default cell definition) with the same set of custom_data variable names, scalar and vector.
+// Values, units, and order are not compared. Otherwise prints a report and returns false.
+bool validate_inherited_custom_data_variable_names( void );
 
 extern std::vector<double> (*cell_division_orientation)(void);
 
@@ -295,6 +320,11 @@ void detach_cells( Cell* pCell_1 , Cell* pCell_2 );
 
 void attach_cells_as_spring( Cell* pCell_1, Cell* pCell_2 );
 void detach_cells_as_spring( Cell* pCell_1 , Cell* pCell_2 );
+
+// maintain pAttackTarget, attacked_by, and the spring together. use these
+// rather than writing pAttackTarget directly.
+void begin_attack( Cell* pAttacker , Cell* pTarget );
+void end_attack( Cell* pAttacker , Cell* pTarget );
 
 
 std::vector<Cell*> find_nearby_cells( Cell* pCell ); // new in 1.8.0

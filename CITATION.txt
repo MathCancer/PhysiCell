@@ -1,58 +1,103 @@
 If you use PhysiCell in your project, please cite PhysiCell and the version 
 number, such as below:                                                      
-                                                                             
-We implemented and solved the model using PhysiCell (Version 1.14.2) [1].    
-                                                                             
+
+We implemented and solved the model using PhysiCell (Version 1.15.0) [1,2]. 
+
 [1] A Ghaffarizadeh, R Heiland, SH Friedman, SM Mumenthaler, and P Macklin, 
     PhysiCell: an Open Source Physics-Based Cell Simulator for Multicellu-  
     lar Systems, PLoS Comput. Biol. 14(2): e1005991, 2018                   
     DOI: 10.1371/journal.pcbi.1005991                                       
-                                                                            
+
+[2] JAI Johnson, DR Bergman, HL Rocha, DL Zhou, EM Cramer, IC Mclean, YW 
+    Dance, M Booth, Z Nicholas, TY Lopez-Vidal, A Deshpande, RW Heiland, E 
+    Bucher, F Shojaeian, MR Dunworth, A Forjaz, M Getz, I Godet, F 
+    Kurtoglu, MR Lyman, JP Metzcar, JT Mitchell, AD Raddatz, J Solorzano, 
+    A Sundus, Y Wang, DG DeNardo, AJ Ewald, DM Gilkes, LT Kagohara, AL 
+    Kiemen, ED Thompson, D Wirtz, LD Wood, P Wu, N Zaidi, L Zheng, JW 
+    Zimmerman, JM Phillip, EM Jaffee, JW Gray, LM Coussens, YH Chang, LM 
+    Heiser, GL Stein-O'Brien, EJ Fertig, and P Macklin, Human interpretable 
+    grammar encodes multicellular systems biology models to democratize 
+    virtual cell laboratories, Cell 188(17): 4711–4733.e37, 2025 
+    DOI: 10.1016/j.cell.2025.06.048
+
+(You may also want to consider more specific references to [2] if you are 
+using "cell rules" written in the cell behavior hypothesis grammar in your
+models.)
+
+                                                
 Because PhysiCell extensively uses BioFVM, we suggest you also cite BioFVM  
     as below:                                                               
                                                                              
-We implemented and solved the model using PhysiCell (Version 1.14.2) [1],    
-with BioFVM [2] to solve the transport equations.                           
-                                                                             
+We implemented and solved the model using PhysiCell (Version 1.15.0) [1,2],    
+with BioFVM [3] to solve the transport equations.                           
+
 [1] A Ghaffarizadeh, R Heiland, SH Friedman, SM Mumenthaler, and P Macklin, 
     PhysiCell: an Open Source Physics-Based Cell Simulator for Multicellu-  
     lar Systems, PLoS Comput. Biol. 14(2): e1005991, 2018                   
     DOI: 10.1371/journal.pcbi.1005991                                       
-                                                                             
-[2] A Ghaffarizadeh, SH Friedman, and P Macklin, BioFVM: an efficient para- 
+
+[2] JAI Johnson, DR Bergman, HL Rocha, DL Zhou, EM Cramer, IC Mclean, YW 
+    Dance, M Booth, Z Nicholas, TY Lopez-Vidal, A Deshpande, RW Heiland, E 
+    Bucher, F Shojaeian, MR Dunworth, A Forjaz, M Getz, I Godet, F 
+    Kurtoglu, MR Lyman, JP Metzcar, JT Mitchell, AD Raddatz, J Solorzano, 
+    A Sundus, Y Wang, DG DeNardo, AJ Ewald, DM Gilkes, LT Kagohara, AL 
+    Kiemen, ED Thompson, D Wirtz, LD Wood, P Wu, N Zaidi, L Zheng, JW 
+    Zimmerman, JM Phillip, EM Jaffee, JW Gray, LM Coussens, YH Chang, LM 
+    Heiser, GL Stein-O'Brien, EJ Fertig, and P Macklin, Human interpretable 
+    grammar encodes multicellular systems biology models to democratize 
+    virtual cell laboratories, Cell 188(17): 4711–4733.e37, 2025 
+    DOI: 10.1016/j.cell.2025.06.048
+                                                                           
+[3] A Ghaffarizadeh, SH Friedman, and P Macklin, BioFVM: an efficient para- 
     llelized diffusive transport solver for 3-D biological simulations,     
     Bioinformatics 32(8): 1256-8, 2016. DOI: 10.1093/bioinformatics/btv730 
     
+
 If you use PhysiBoSS, please cite as below:
 
-We implemented and solved the model using PhysiCell (Version 1.14.2) [1],    
-with PhysiBoSS [2,3] to simulate the intracellular mechanisms.                           
+We implemented and solved the model using PhysiCell (Version 1.15.0) [1,2],    
+with PhysiBoSS [3,4] to simulate the intracellular mechanisms.                           
 
 [1] A Ghaffarizadeh, R Heiland, SH Friedman, SM Mumenthaler, and P Macklin, 
     PhysiCell: an Open Source Physics-Based Cell Simulator for Multicellu-  
     lar Systems, PLoS Comput. Biol. 14(2): e1005991, 2018                   
     DOI: 10.1371/journal.pcbi.1005991                                       
         
-[2] G. Letort, A. Montagud, G. Stoll, R. Heiland, E. Barillot, P. Macklin, 
-    A. Zinovyev, and L. Calzone. PhysiBoSS: a multi-scale agent based 
+[2] JAI Johnson, DR Bergman, HL Rocha, DL Zhou, EM Cramer, IC Mclean, YW 
+    Dance, M Booth, Z Nicholas, TY Lopez-Vidal, A Deshpande, RW Heiland, E 
+    Bucher, F Shojaeian, MR Dunworth, A Forjaz, M Getz, I Godet, F 
+    Kurtoglu, MR Lyman, JP Metzcar, JT Mitchell, AD Raddatz, J Solorzano, 
+    A Sundus, Y Wang, DG DeNardo, AJ Ewald, DM Gilkes, LT Kagohara, AL 
+    Kiemen, ED Thompson, D Wirtz, LD Wood, P Wu, N Zaidi, L Zheng, JW 
+    Zimmerman, JM Phillip, EM Jaffee, JW Gray, LM Coussens, YH Chang, LM 
+    Heiser, GL Stein-O'Brien, EJ Fertig, and P Macklin, Human interpretable 
+    grammar encodes multicellular systems biology models to democratize 
+    virtual cell laboratories, Cell 188(17): 4711–4733.e37, 2025 
+    DOI: 10.1016/j.cell.2025.06.048
+
+[3] G Letort, A Montagud, G Stoll, R Heiland, E Barillot, P Macklin, 
+    A Zinovyev, and L Calzone. PhysiBoSS: a multi-scale agent based 
     modelling framework integrating physical dimension and cell signalling. 
     Bioinformatics 35(7):1188-96, 2019. DOI: 10.1093/bioinformatics/bty766.
 
-[3] M. Ponce-de-Leon, A. Montagud, V. Noël, A. Meert, G. Pradas, E. Barillot,
-    L. Calzone, and A. Valencia. PhysiBoSS 2.0: a sustainable integration of
+[4] M Ponce-de-Leon, A Montagud, V Noël, A Meert, G Pradas, E Barillot,
+    L Calzone, and A Valencia. PhysiBoSS 2.0: a sustainable integration of
     stochastic Boolean and agent-based modelling frameworks. NPJ Systems 
     Biology and Applications 9(1):54, 2023.
     DOI: 10.1038/s41540-023-00314-4 
 
+
 If you use libRoadrunner, please cite:
 
-    Endre T. Somogyi, Jean-Marie Bouteiller, James A. Glazier, Matthias 
-    König, J. Kyle Medley, Maciej H. Swat, Herbert M. Sauro, libRoadRunner: 
-    a high performance SBML simulation and analysis library, 
-    Bioinformatics 31(20): 3315–21, 2015: DOI: 10.1093/bioinformatics/btv363
+    ET Somogyi, J-M Bouteiller, JA Glazier, M König, JK Medley, MH Swat, 
+    and HM Sauro, libRoadRunner: a high performance SBML simulation and 
+    analysis library, Bioinformatics 31(20): 3315–21, 2015: 
+    DOI: 10.1093/bioinformatics/btv363
+
 
 If you use PhysiMeSS, please cite: 
 
-    V. Noël, M. Ruscone, R. Shuttle-worth, and C.K. Macnamara. PhysiMeSS--
-    A New PhysiCell Addon for Extracellular Matrix Modelling, bioRxiv [preprint] 
-    2023.10.27.564365, 2023. DOI: 10.1101/2023.10.27.564365. 
+    V Noël, M Ruscone, R Shuttleworth, and CK Macnamara. PhysiMeSS--
+    A New PhysiCell Addon for Extracellular Matrix Modelling, GigaByte, 
+    2024. DOI: 10.46471/gigabyte.136
+    
