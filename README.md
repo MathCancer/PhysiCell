@@ -192,17 +192,7 @@ Version 1.15.0 primarily introduces new capabilities to resume saved simulations
 + [PR379](https://github.com/MathCancer/PhysiCell/pull/379): fixed the parameters of `UniformInShell`
 + [PR407](https://github.com/MathCancer/PhysiCell/pull/407): worms sample project applies changed secretion rates (`set_internal_uptake_constants`)
 + [PR434](https://github.com/MathCancer/PhysiCell/pull/434): interactions sample project compares the neighbor's type against `diff_type` (may change its output)
-
-
-
-
-...
-
-
-
-
-
-
++ [PR458](https://github.com/MathCancer/PhysiCell/pull/458): bugfixes for intracellular cell cycles (with SBML / libRoadrunner)
 
 
 ### Planned future improvements: 
