@@ -1,11 +1,9 @@
 # PhysiCell: an Open Source Physics-Based Cell Simulator for 3-D Multicellular Systems
 
-**Versions:** 1.14.0 - 
+**Versions:** 1.15.0 - 
 
-**Release dates:** 15 September 2024 - 
-* 1.14.0 : 15 September 2024
-* 1.14.1 : 13 December 2024
-* 1.14.2 : 20 January 2025
+**Release dates:** 25 December 2026 -  
+* 1.15.0 : 25 December 2026
 
 ## Overview: 
 PhysiCell is a flexible open source framework for building agent-based multicellular models in 3-D tissue environments.
