@@ -8,9 +8,12 @@
 ## Overview: 
 PhysiCell is a flexible open source framework for building agent-based multicellular models in 3-D tissue environments.
 
-**Reference:** A Ghaffarizadeh, R Heiland, SH Friedman, SM Mumenthaler, and P Macklin, PhysiCell: an Open Source Physics-Based Cell Simulator for Multicellular Systems, PLoS Comput. Biol. 14(2): e1005991, 2018. DOI: [10.1371/journal.pcbi.1005991](https://dx.doi.org/10.1371/journal.pcbi.1005991)
+**References:** 
+A Ghaffarizadeh, R Heiland, SH Friedman, SM Mumenthaler, and P Macklin. **PhysiCell: an Open Source Physics-Based Cell Simulator for Multicellular Systems**, *PLoS Comput. Biol.* 14(2): e1005991, 2018. DOI: [10.1371/journal.pcbi.1005991](https://dx.doi.org/10.1371/journal.pcbi.1005991)
 
-Visit http://MathCancer.org/blog for the latest tutorials and help. 
+JAI Johnson, DR Bergman, HL Rocha, DL Zhou, EM Cramer, IC Mclean, YW Dance, M Booth, Z Nicholas, TY Lopez-Vidal, A Deshpande, RW Heiland, E Bucher, F Shojaeian, MR Dunworth, A Forjaz, M Getz, I Godet, F Kurtoglu, MR Lyman, JP Metzcar, JT Mitchell, AD Raddatz, J Solorzano, A Sundus, Y Wang, DG DeNardo, AJ Ewald, DM Gilkes, LT Kagohara, AL Kiemen, ED Thompson, D Wirtz, LD Wood, P Wu, N Zaidi, L Zheng, JW Zimmerman, JM Phillip, EM Jaffee, JW Gray, LM Coussens, YH Chang, LM Heiser, GL Stein-O'Brien, EJ Fertig, and P Macklin. **Human interpretable grammar encodes multicellular systems biology models to democratize virtual cell laboratories**, *Cell* 188(17): 4711–4733.e37, 2025. DOI: [10.1016/j.cell.2025.06.048](https://dx.doi.org/10.1016/j.cell.2025.06.048)
+
+Visit http://PhysiCell.org for the latest tutorials and help. 
 
 **Notable recognition:**
 + [2019 PLoS Computational Biology Research Prize for Public Impact](https://blogs.plos.org/biologue/2019/05/31/announcing-the-winners-of-the-2019-plos-computational-biology-research-prize/)
