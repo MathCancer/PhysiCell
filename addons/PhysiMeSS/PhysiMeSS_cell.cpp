@@ -162,7 +162,7 @@ void PhysiMeSS_Cell::force_update_motility_vector(double dt_) {
     // force cell to update its motility because it is stuck
     // choose a uniformly random unit vector
     double temp_angle = 6.28318530717959 * PhysiCell::UniformRandom();
-    double temp_phi = 3.1415926535897932384626433832795 * PhysiCell::UniformRandom();
+    double temp_phi = acos(1.0 - 2.0 * PhysiCell::UniformRandom()); // cos(phi) is uniform in [-1,1]
 
     double sin_phi = sin(temp_phi);
     double cos_phi = cos(temp_phi);
