@@ -70,7 +70,6 @@
 
 #include "./PhysiCell_custom.h" 
 
-#include "../BioFVM/BioFVM.h"
 #include "./PhysiCell_phenotype.h"
 #include "./PhysiCell_cell_container.h"
 #include "./PhysiCell_constants.h"
@@ -78,7 +77,8 @@
 #include "../modules/PhysiCell_settings.h" 
 
 #include "./PhysiCell_standard_models.h" 
-#include "./PhysiCell_rules.h"
+
+#include "../core_interface/PhysiCell_core_entity_PIMPL.h"
 
 using namespace BioFVM; 
 
@@ -129,7 +129,7 @@ class Cell_Definition
 
 	bool is_movable;
  
-	Microenvironment* pMicroenvironment; 
+	Microenvironment_Interface* pMicroenvironment; 
 	
 	Cell_Parameters parameters; 
 	Custom_Cell_Data custom_data; 
@@ -139,6 +139,8 @@ class Cell_Definition
 	Cell_Definition();  // done 
 	Cell_Definition( Cell_Definition& cd ); // copy constructor 
 	Cell_Definition& operator=( const Cell_Definition& cd ); // copy assignment 
+
+	void sync_to_microenvironment( Microenvironment_Interface* pNew_Microenvironment );
 };
 
 extern Cell_Definition cell_defaults; 
@@ -170,7 +172,7 @@ class Cell_State
 	Cell_State(); 
 };
 
-class Cell : public Basic_Agent 
+class Cell : public CoreEntityPIMPL
 {
  private: 
 	Cell_Container * container;
@@ -179,6 +181,9 @@ class Cell : public Basic_Agent
 		
  public:
 	std::string type_name; 
+	int type; 
+	std::vector<double> velocity; 
+	std::vector<double> previous_velocity; 
  
 	Custom_Cell_Data custom_data;
 	Cell_Parameters parameters;
@@ -208,11 +213,10 @@ class Cell : public Basic_Agent
 	void die( void ); 
 	void step(double dt);
 	Cell();
+	explicit Cell(const CoreEntityParameters& core_parameters);
 	
 	virtual ~Cell(); 
-	
-	bool assign_position(std::vector<double> new_position);
-	bool assign_position(double, double, double);
+
 	void set_total_volume(double);
 	
 	double& get_total_volume(void); // NEW
@@ -271,6 +275,9 @@ class Cell : public Basic_Agent
 	std::vector<Cell*> nearby_interacting_cells( void ); // new in 1.8.0 
 	
 	void convert_to_cell_definition( Cell_Definition& cd ); 
+
+	bool assign_position(double x, double y, double z);
+	bool assign_position(const std::vector<double>& new_position);
 };
 
 Cell* create_cell( Cell* (*custom_instantiate)() = NULL );  

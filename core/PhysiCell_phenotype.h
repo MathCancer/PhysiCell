@@ -72,8 +72,10 @@
 #include <string>
 #include <unordered_map>
 #include <map> 
+#include <algorithm>
 
-#include "../BioFVM/BioFVM.h" 
+#include "../BioFVM/BioFVM_microenvironment_interface.h"
+#include "../BioFVM/BioFVM_basic_agent_interface.h"
 
 #include "../modules/PhysiCell_settings.h"
 
@@ -466,22 +468,76 @@ class Motility
 	double& chemotactic_sensitivity( std::string name ); 
 	
 	void sync_to_current_microenvironment( void ); 
-	void sync_to_microenvironment( Microenvironment* pNew_Microenvironment ); 
-	
+	void sync_to_microenvironment( Microenvironment_Interface* pNew_Microenvironment ); 
 		
 	Motility(); // done 
 };
+
+// One per-substrate property of a phenotype (e.g., uptake rates), indexed by substrate. 
+// 
+// The phenotype of a cell is bound to its agent, and reads and writes the agent's own 
+// storage, so that each BioFVM implementation can choose its memory layout. All others 
+// (e.g., in a cell definition, or a copy of a cell's phenotype) are unbound, and own 
+// their values. 
+// 
+// Copying transfers the values, and never the binding: a copy is an independent, unbound 
+// snapshot, and assigning to a bound property writes the values to its agent. 
+class Substrate_Property
+{
+ public:
+	// the agent's accessor for this property 
+	typedef double* (Basic_Agent_Interface::*Agent_Accessor)( void ); 
+
+ private:
+	Agent_Accessor agent_accessor; 
+	double default_value; // for substrates that have not been given a value 
+	Basic_Agent_Interface* pAgent; // NULL if unbound 
+	std::vector<double> values; // only used if unbound 
+
+ public:
+	explicit Substrate_Property( Agent_Accessor accessor , double default_value = 0.0 ); 
+	Substrate_Property( const Substrate_Property& copy_me ); 
+	Substrate_Property& operator=( const Substrate_Property& rhs ); 
+
+	// use the agent's storage (and its current values) from now on 
+	void bind( Basic_Agent_Interface* pAgent ); 
+
+	// keeps existing values. No effect if bound: the agent sizes its own storage. 
+	void resize( int number_of_densities ); 
+
+	int size( void ) const; 
+
+	void fill( double value ) { std::fill( begin() , end() , value ); }
+
+	// The agent's storage can move whenever a cell is created or deleted, 
+	// so do not hold on to these pointers. 
+	double* data( void ) 
+	{ return pAgent ? (pAgent->*agent_accessor)() : values.data(); }
+	const double* data( void ) const 
+	{ return pAgent ? (pAgent->*agent_accessor)() : values.data(); }
+
+	double& operator[]( int i ) { return data()[i]; }
+	const double& operator[]( int i ) const { return data()[i]; }
+
+	double* begin( void ) { return data(); }
+	double* end( void ) { return data() + size(); }
+	const double* begin( void ) const { return data(); }
+	const double* end( void ) const { return data() + size(); }
+
+	// an independent copy of the values, e.g., for the vector operations in BioFVM_vector.h 
+	operator std::vector<double>( void ) const; 
+}; 
 
 class Secretion
 {
  private:
  public:
-	Microenvironment* pMicroenvironment; 
+	Microenvironment_Interface* pMicroenvironment; 
 	
-	std::vector<double> secretion_rates; 
-	std::vector<double> uptake_rates; 
-	std::vector<double> saturation_densities;
-	std::vector<double> net_export_rates; 
+	Substrate_Property secretion_rates; 
+	Substrate_Property uptake_rates; 
+	Substrate_Property saturation_densities;
+	Substrate_Property net_export_rates; 
 	
 	// in the default constructor, we'll size to the default microenvironment, if 
 	// specified. (This ties to BioFVM.) 
@@ -490,12 +546,15 @@ class Secretion
 	// use this to properly size the secretion parameters to the microenvironment in 
 	// pMicroenvironment
 	void sync_to_current_microenvironment( void ); // done 
-	
-	void advance( Basic_Agent* pCell, Phenotype& phenotype , double dt ); 
+
+	void advance( Basic_Agent_Interface* pCell, Phenotype& phenotype , double dt ); 
 	
 	// use this to properly size the secretion parameters to the microenvironment 
-	void sync_to_microenvironment( Microenvironment* pNew_Microenvironment ); // done 
-	
+	void sync_to_microenvironment( Microenvironment_Interface* pNew_Microenvironment ); // done 
+
+	// use this to bind the secretion parameters to the cell's agent 
+	void sync_to_cell( Basic_Agent_Interface* pCell ); 
+
 	void set_all_secretion_to_zero( void ); // NEW
 	void set_all_uptake_to_zero( void ); // NEW
 	void scale_all_secretion_by_factor( double factor ); // NEW
@@ -574,23 +633,22 @@ class Molecular
 {
 	private:
 	public: 
-		Microenvironment* pMicroenvironment; 
+		Microenvironment_Interface* pMicroenvironment; 
 	
 		// model much of this from Secretion 
 		Molecular(); 
  	
-		// we'll set this to replace BioFVM's version		
-		std::vector<double> internalized_total_substrates; 
+		Substrate_Property internalized_total_substrates; 
 
 		// for each substrate, a fraction 0 <= f <= 1 of the 
 		// total internalized substrate is released back inot
 		// the environment at death 
-		std::vector<double> fraction_released_at_death; 
+		Substrate_Property fraction_released_at_death; 
 
 		// for each substrate, a fraction 0 <= f <= 1 of the 
 		// total internalized substrate is transferred to the  
 		// predatory cell when ingested 
-		std::vector<double> fraction_transferred_when_ingested; 
+		Substrate_Property fraction_transferred_when_ingested; 
 		
 		/* prototyping / beta in 1.5.0 */ 
 		// Boolean, Integer, and Double parameters
@@ -624,10 +682,10 @@ class Molecular
 		
 		// use this to properly size the secretion parameters to the microenvironment in 
 		// pMicroenvironment
-		void sync_to_microenvironment( Microenvironment* pNew_Microenvironment ); // done 
+		void sync_to_microenvironment( Microenvironment_Interface* pNew_Microenvironment ); // done 
 		
-		// use this 
-		void sync_to_cell( Basic_Agent* pCell ); 
+		// use this to bind the molecular parameters to the cell's agent 
+		void sync_to_cell( Basic_Agent_Interface* pCell ); 
 
 		// ease of access 
 		double&  internalized_total_substrate( std::string name ); 
@@ -825,7 +883,7 @@ class Phenotype
 
 	void sync_to_functions( Cell_Functions& functions ); // done 
 	
-	void sync_to_microenvironment( Microenvironment* pMicroenvironment ); 
+	void sync_to_microenvironment( Microenvironment_Interface* pMicroenvironment ); 
 	
 	// make sure cycle, death, etc. are synced to the defaults. 
 	void sync_to_default_functions( void ); // done 

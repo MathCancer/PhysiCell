@@ -68,6 +68,10 @@
 #include "PhysiCell_standard_models.h" 
 #include "PhysiCell_cell.h" 
 #include "../modules/PhysiCell_pathology.h"
+#include "../BioFVM/BioFVM_microenvironment_interface.h"
+#include "../BioFVM/BioFVM_vector.h"
+
+#include "../core_interface/PhysiCell_core_implementation.h"
 
 namespace PhysiCell{
 	
@@ -727,8 +731,8 @@ void initialize_default_cell_definition( void )
 	
 	// set the microenvironment pointer 
 	cell_defaults.pMicroenvironment = NULL;
-	if( BioFVM::get_default_microenvironment() != NULL )
-	{ cell_defaults.pMicroenvironment = BioFVM::get_default_microenvironment(); }
+	if( BioFVM::microenvironment_i() != NULL )
+	{ cell_defaults.sync_to_microenvironment( BioFVM::microenvironment_i() );}
 	
 	// make sure phenotype.secretions are correctly sized 
 	
@@ -801,7 +805,7 @@ void update_cell_and_death_parameters_O2_based( Cell* pCell, Phenotype& phenotyp
 	static int end_phase_index; // K_phase_index;
 	static int necrosis_index; 
 	
-	static int oxygen_substrate_index = pCell->get_microenvironment()->find_density_index( "oxygen" ); 
+	static int oxygen_substrate_index = microenvironment_i()->find_density_index( "oxygen" ); 
 	
 	if( indices_initiated == false )
 	{
@@ -978,11 +982,8 @@ void advanced_chemotaxis_function( Cell* pCell, Phenotype& phenotype , double dt
 
 void standard_elastic_contact_function( Cell* pC1, Phenotype& p1, Cell* pC2, Phenotype& p2 , double dt )
 {
-	if( pC1->position.size() != 3 || pC2->position.size() != 3 )
-	{ return; }
-	
-	std::vector<double> displacement = pC2->position;
-	displacement -= pC1->position; 
+	std::vector<double> displacement = pC2->position();
+	displacement -= pC1->position(); 
 
 	// update May 2022 - effective adhesion 
 	int ii = find_cell_definition_index( pC1->type ); 
@@ -1000,11 +1001,8 @@ void standard_elastic_contact_function( Cell* pC1, Phenotype& p1, Cell* pC2, Phe
 
 void standard_elastic_contact_function_confluent_rest_length( Cell* pC1, Phenotype& p1, Cell* pC2, Phenotype& p2 , double dt )
 {
-	if( pC1->position.size() != 3 || pC2->position.size() != 3 )
-	{ return; }
-	
-	std::vector<double> displacement = pC2->position;
-	displacement -= pC1->position; 
+	std::vector<double> displacement = pC2->position();
+	displacement -= pC1->position(); 
 
 	// update May 2022 - effective adhesion 
 	int ii = find_cell_definition_index( pC1->type ); 
@@ -1054,13 +1052,13 @@ double distance_to_domain_edge(Cell* pCell, Phenotype& phenotype, double dummy)
 	int nearest_boundary = -1; 
 	
 	// check against xL and xU
-	double temp_distance = pCell->position[0] - microenvironment.mesh.bounding_box[0]; 
+	double temp_distance = pCell->position()[0] - microenvironment_i()->get_mesh().bounding_box[0]; 
 	if( temp_distance < min_distance )
 	{
 		min_distance = temp_distance; 
 		nearest_boundary = 0; 
 	}
-	temp_distance = microenvironment.mesh.bounding_box[3] - pCell->position[0]; 
+	temp_distance = microenvironment_i()->get_mesh().bounding_box[3] - pCell->position()[0]; 
 	if( temp_distance < min_distance )
 	{
 		min_distance = temp_distance; 
@@ -1068,29 +1066,29 @@ double distance_to_domain_edge(Cell* pCell, Phenotype& phenotype, double dummy)
 	}
 	
 	// check against yL and yU
-	temp_distance = pCell->position[1] - microenvironment.mesh.bounding_box[1]; 
+	temp_distance = pCell->position()[1] - microenvironment_i()->get_mesh().bounding_box[1]; 
 	if( temp_distance < min_distance )
 	{
 		min_distance = temp_distance; 
 		nearest_boundary = 2; 
 	}
-	temp_distance = microenvironment.mesh.bounding_box[4] - pCell->position[1]; 
+	temp_distance = microenvironment_i()->get_mesh().bounding_box[4] - pCell->position()[1]; 
 	if( temp_distance < min_distance )
 	{
 		min_distance = temp_distance; 
 		nearest_boundary = 3; 
 	}	
 	
-	if( default_microenvironment_options.simulate_2D == false )
+	if( microenvironment_i()->simulate_2D() == false )
 	{
 		// if in 3D, check against zL and zU
-		temp_distance = pCell->position[2] - microenvironment.mesh.bounding_box[2]; 
+		temp_distance = pCell->position()[2] - microenvironment_i()->get_mesh().bounding_box[2]; 
 		if( temp_distance < min_distance )
 		{
 			min_distance = temp_distance; 
 			nearest_boundary = 4; 
 		}
-		temp_distance = microenvironment.mesh.bounding_box[5] - pCell->position[2]; 
+		temp_distance = microenvironment_i()->get_mesh().bounding_box[5] - pCell->position()[2]; 
 		if( temp_distance < min_distance )
 		{
 			min_distance = temp_distance; 

@@ -83,7 +83,7 @@ void create_cell_types( void )
 	*/ 
 	
 	initialize_default_cell_definition(); 
-	cell_defaults.phenotype.secretion.sync_to_microenvironment( &microenvironment ); 
+	cell_defaults.phenotype.secretion.sync_to_microenvironment( microenvironment_i() ); 
 	
 	cell_defaults.functions.volume_update_function = standard_volume_update_function;
 	cell_defaults.functions.update_velocity = standard_update_cell_velocity;
@@ -187,22 +187,23 @@ void setup_microenvironment( void )
 	
 	// initialize BioFVM 
 	
-	initialize_microenvironment(); 	
+	microenvironment_i()->initialize();
 	
 	return; 
 }
 
 void setup_tissue( void )
 {
-	double Xmin = microenvironment.mesh.bounding_box[0]; 
-	double Ymin = microenvironment.mesh.bounding_box[1]; 
-	double Zmin = microenvironment.mesh.bounding_box[2]; 
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
+	double Xmin = microenvironment.get_mesh().bounding_box[0]; 
+	double Ymin = microenvironment.get_mesh().bounding_box[1]; 
+	double Zmin = microenvironment.get_mesh().bounding_box[2]; 
 
-	double Xmax = microenvironment.mesh.bounding_box[3]; 
-	double Ymax = microenvironment.mesh.bounding_box[4]; 
-	double Zmax = microenvironment.mesh.bounding_box[5]; 
+	double Xmax = microenvironment.get_mesh().bounding_box[3]; 
+	double Ymax = microenvironment.get_mesh().bounding_box[4]; 
+	double Zmax = microenvironment.get_mesh().bounding_box[5]; 
 	
-	if( default_microenvironment_options.simulate_2D == true )
+	if( microenvironment.simulate_2D() == true )
 	{
 		Zmin = 0.0; 
 		Zmax = 0.0; 
@@ -362,6 +363,7 @@ void contact_function( Cell* pMe, Phenotype& phenoMe , Cell* pOther, Phenotype& 
 
 void bacteria_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	// find my cell definition 
 	static Cell_Definition* pCD = find_cell_definition( pCell->type_name ); 
 
@@ -385,7 +387,7 @@ void bacteria_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 		return; 
 	}
 
-	std::vector<double> samples = pCell->nearest_density_vector(); 
+	double* samples = pCell->nearest_density_vector(); 
 	double R = samples[nR];
 	double Q = samples[nQuorum]; 
 	double Tox = samples[nToxin]; 
@@ -445,6 +447,7 @@ void bacteria_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 
 void macrophage_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	// find my cell definition 
 	static Cell_Definition* pCD = find_cell_definition( pCell->type_name ); 
 
@@ -462,7 +465,7 @@ void macrophage_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 		return;
 	}	
 
-	std::vector<double> samples = pCell->nearest_density_vector(); 
+	double* samples = pCell->nearest_density_vector(); 
 	double PIF = samples[nPIF];
 	double debris = samples[nDebris]; 
 	double Q = samples[nQ];
@@ -556,6 +559,7 @@ void macrophage_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 
 void CD8Tcell_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	// find my cell definition 
 	static Cell_Definition* pCD = find_cell_definition( pCell->type_name ); 
 
@@ -566,7 +570,7 @@ void CD8Tcell_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 	static int nDebris = microenvironment.find_density_index( "debris" );
 	static int nPIF = microenvironment.find_density_index( "pro-inflammatory"); 
 	
-	std::vector<double> samples = pCell->nearest_density_vector(); 
+	double* samples = pCell->nearest_density_vector(); 
 	double PIF = samples[nPIF];	
 	
 	// if dead, release debris
@@ -604,6 +608,7 @@ void CD8Tcell_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 
 void neutrophil_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	// find my cell definition 
 	static Cell_Definition* pCD = find_cell_definition( pCell->type_name ); 
 
@@ -614,7 +619,7 @@ void neutrophil_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 	static int nDebris = microenvironment.find_density_index( "debris" );
 	static int nPIF = microenvironment.find_density_index( "pro-inflammatory"); 
 	
-	std::vector<double> samples = pCell->nearest_density_vector(); 
+	double* samples = pCell->nearest_density_vector(); 
 	double PIF = samples[nPIF];	
 	
 	// if dead, release debris
@@ -640,6 +645,7 @@ void neutrophil_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 
 void stem_cell_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	// find my cell definition 
 	static Cell_Definition* pCD = find_cell_definition( pCell->type_name ); 
 
@@ -657,7 +663,7 @@ void stem_cell_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 		return;
 	}
 
-	std::vector<double> samples = pCell->nearest_density_vector(); 
+	double* samples = pCell->nearest_density_vector(); 
 	double R = samples[nR];
 	double toxin = samples[nTox];
 
@@ -739,6 +745,7 @@ void stem_cell_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 
 void differentiated_cell_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	// find my cell definition 
 	static Cell_Definition* pCD = find_cell_definition( pCell->type_name ); 
 
@@ -756,7 +763,7 @@ void differentiated_cell_phenotype( Cell* pCell, Phenotype& phenotype, double dt
 		return;
 	}
 	
-	std::vector<double> samples = pCell->nearest_density_vector(); 
+	double* samples = pCell->nearest_density_vector(); 
 	double R = samples[nR];
 	double toxin = samples[nTox];
 

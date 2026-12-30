@@ -66,6 +66,7 @@
 */
 
 #include "./custom.h"
+#include "../BioFVM/BioFVM_vector.h"
 
 void create_cell_types( void )
 {
@@ -158,22 +159,23 @@ void setup_microenvironment( void )
 	
 	// initialize BioFVM 
 	
-	initialize_microenvironment(); 	
+	microenvironment_i()->initialize();
 	
 	return; 
 }
 
 void setup_tissue( void )
 {
-	double Xmin = microenvironment.mesh.bounding_box[0]; 
-	double Ymin = microenvironment.mesh.bounding_box[1]; 
-	double Zmin = microenvironment.mesh.bounding_box[2]; 
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
+	double Xmin = microenvironment.get_mesh().bounding_box[0]; 
+	double Ymin = microenvironment.get_mesh().bounding_box[1]; 
+	double Zmin = microenvironment.get_mesh().bounding_box[2]; 
 
-	double Xmax = microenvironment.mesh.bounding_box[3]; 
-	double Ymax = microenvironment.mesh.bounding_box[4]; 
-	double Zmax = microenvironment.mesh.bounding_box[5]; 
+	double Xmax = microenvironment.get_mesh().bounding_box[3]; 
+	double Ymax = microenvironment.get_mesh().bounding_box[4]; 
+	double Zmax = microenvironment.get_mesh().bounding_box[5]; 
 	
-	if( default_microenvironment_options.simulate_2D == true )
+	if( microenvironment.simulate_2D() == true )
 	{
 		Zmin = 0.0; 
 		Zmax = 0.0; 
@@ -274,6 +276,7 @@ void custom_function( Cell* pCell, Phenotype& phenotype , double dt )
 
 void weighted_motility_function( Cell* pCell, Phenotype& phenotype, double dt )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	// find the indices for each major substrate 
 	static int prey_index = microenvironment.find_density_index( "prey signal"); 
 	static int predator_index = microenvironment.find_density_index( "predator signal"); 
@@ -296,36 +299,40 @@ void weighted_motility_function( Cell* pCell, Phenotype& phenotype, double dt )
 
 void avoid_boundaries( Cell* pCell )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	// add velocity to steer clear of the boundaries 
-	static double Xmin = microenvironment.mesh.bounding_box[0]; 
-	static double Ymin = microenvironment.mesh.bounding_box[1]; 
-	static double Zmin = microenvironment.mesh.bounding_box[2]; 
+	static double Xmin = microenvironment.get_mesh().bounding_box[0]; 
+	static double Ymin = microenvironment.get_mesh().bounding_box[1]; 
+	static double Zmin = microenvironment.get_mesh().bounding_box[2]; 
 
-	static double Xmax = microenvironment.mesh.bounding_box[3]; 
-	static double Ymax = microenvironment.mesh.bounding_box[4]; 
-	static double Zmax = microenvironment.mesh.bounding_box[5]; 
+	static double Xmax = microenvironment.get_mesh().bounding_box[3]; 
+	static double Ymax = microenvironment.get_mesh().bounding_box[4]; 
+	static double Zmax = microenvironment.get_mesh().bounding_box[5]; 
 	
 	static double avoid_zone = 25; 
 	static double avoid_speed = -0.5; // must be negative 
 	
 	// near edge: 
 	bool near_edge = false; 
-	if( pCell->position[0] < Xmin + avoid_zone || pCell->position[0] > Xmax - avoid_zone )
+	if( pCell->position()[0] < Xmin + avoid_zone || pCell->position()[0] > Xmax - avoid_zone )
 	{ near_edge = true; } 
 	
-	if( pCell->position[1] < Ymin + avoid_zone || pCell->position[1] > Ymax - avoid_zone )
+	if( pCell->position()[1] < Ymin + avoid_zone || pCell->position()[1] > Ymax - avoid_zone )
 	{ near_edge = true; } 
 	
-	if( default_microenvironment_options.simulate_2D == false )
+	if( microenvironment.simulate_2D() == false )
 	{
-		if( pCell->position[2] < Zmin + avoid_zone || pCell->position[2] > Zmax - avoid_zone )
+		if( pCell->position()[2] < Zmin + avoid_zone || pCell->position()[2] > Zmax - avoid_zone )
 		{ near_edge = true; } 
 	}
 	
 	if( near_edge )
 	{
-		pCell->velocity = pCell->position; // move towards origin 
-		pCell->velocity *= avoid_speed; // move towards origin 
+		for (int i=0; i < 3; i++ )
+		{
+			pCell->velocity[i] = pCell->position().get(i); // move towards origin
+			pCell->velocity[i] *= avoid_speed; // move towards origin
+		}
 	}
 	
 	return; 
@@ -333,16 +340,17 @@ void avoid_boundaries( Cell* pCell )
 
 void wrap_boundaries( Cell* pCell )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	return avoid_boundaries( pCell ); 
 	
 	// add velocity to steer clear of the boundaries 
-	static double Xmin = microenvironment.mesh.bounding_box[0]; 
-	static double Ymin = microenvironment.mesh.bounding_box[1]; 
-	static double Zmin = microenvironment.mesh.bounding_box[2]; 
+	static double Xmin = microenvironment.get_mesh().bounding_box[0]; 
+	static double Ymin = microenvironment.get_mesh().bounding_box[1]; 
+	static double Zmin = microenvironment.get_mesh().bounding_box[2]; 
 
-	static double Xmax = microenvironment.mesh.bounding_box[3]; 
-	static double Ymax = microenvironment.mesh.bounding_box[4]; 
-	static double Zmax = microenvironment.mesh.bounding_box[5]; 
+	static double Xmax = microenvironment.get_mesh().bounding_box[3]; 
+	static double Ymax = microenvironment.get_mesh().bounding_box[4]; 
+	static double Zmax = microenvironment.get_mesh().bounding_box[5]; 
 	
 	static double avoid_zone = 20; 
 
@@ -360,7 +368,7 @@ void wrap_boundaries( Cell* pCell )
 	
 	bool wrapped = false; 
 	
-	std::vector<double> p = pCell->position;
+	std::vector<double> p = pCell->position();
 	double Delta;
 
 
@@ -390,7 +398,7 @@ void wrap_boundaries( Cell* pCell )
 		wrapped = true; 
 	}
 
-	if( default_microenvironment_options.simulate_2D == false )
+	if( microenvironment.simulate_2D() == false )
 	{
 		while( p[2] < Zmin )
 		{
@@ -446,7 +454,7 @@ std::vector<Cell*> get_possible_neighbors( Cell* pCell)
 void prey_phenotype_function( Cell* pCell, Phenotype& phenotype, double dt )
 {
 	// sample food
-	static int nFood = microenvironment.find_density_index("food"); 
+	static int nFood = microenvironment_i()->find_density_index("food"); 
 	double food = pCell->nearest_density_vector()[nFood]; 
 	
 	// death based on food
@@ -503,8 +511,8 @@ void predator_phenotype_function( Cell* pCell, Phenotype& phenotype, double dt )
 		{
 			bool eat_it = true; 
 			// in range? 
-			std::vector<double> displacement = pC->position; 
-			displacement -= pCell->position; 
+			std::vector<double> displacement = pC->position();
+			displacement -= pCell->position();
 			double distance = norm( displacement ); 
 			if( distance > pCell->phenotype.geometry.radius + pC->phenotype.geometry.radius 
 				+ max_detection_distance )

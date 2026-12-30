@@ -73,8 +73,9 @@
 #include <omp.h>
 #include <fstream>
 
-
+#include "../BioFVM/BioFVM.h"
 #include "../core/PhysiCell.h"
+#include "../core/PhysiCell_main_core_implementation.h"
 #include "../modules/PhysiCell_standard_modules.h"   
 
 using namespace BioFVM;
@@ -116,6 +117,9 @@ std::vector<std::vector<double>> create_sphere(double cell_radius, double sphere
 
 int main( int argc, char* argv[] )
 {
+	// this program does not load a config file, which would otherwise install the core
+	CoreImplementation::set_instance( new MainCoreImplementation() );
+
 	bool DEBUG=false;
 	double t = 0.0; 
 	double dt = 0.01; // reaction-diffusion time-step
@@ -255,8 +259,8 @@ for(int i=0;i<cell_positions.size();i++)
 		// pCell->parameters.necrosis_type= PhysiCell_constants::deterministic_necrosis;
 	}
 
-	for(int i=0;i<all_basic_agents.size();i++){
-		all_basic_agents[i]->set_internal_uptake_constants(dt); 
+	for(int i=0;i<(*all_cells).size();i++){
+		(*all_cells)[i]->set_internal_uptake_constants(dt); 
 	}
 	
 	std::cout << (*all_cells).size() <<" agents created successfully." <<std::endl;
@@ -281,7 +285,6 @@ for(int i=0;i<cell_positions.size();i++)
 				log_output(t, output_index, microenvironment, report_file);
 				t_next_output_time += t_output_interval;						
 			}
-			microenvironment.simulate_cell_sources_and_sinks( dt );
 			microenvironment.simulate_diffusion_decay( dt );
 			((Cell_Container *)microenvironment.agent_container)->update_all_cells(t, cell_cycle_dt, mechanics_dt, dt);		
 			t += dt; 

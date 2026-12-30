@@ -65,12 +65,15 @@
 ###############################################################################
 */
 
+#include "../BioFVM/BioFVM_vector.h"
+#include "../BioFVM/BioFVM_microenvironment_interface.h"
 #include "./cancer_immune_3D.h"
 
 Cell_Definition* pImmuneCell; 
 
 void create_immune_cell_type( void )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	pImmuneCell = find_cell_definition( "immune cell" ); 
 	
 	static int oxygen_ID = microenvironment.find_density_index( "oxygen" ); 
@@ -113,6 +116,7 @@ void create_immune_cell_type( void )
 
 void create_cell_types( void )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	// use the same random seed so that future experiments have the 
 	// same initial histogram of oncoprotein, even if threading means 
 	// that future division and other events are still not identical 
@@ -180,14 +184,15 @@ void create_cell_types( void )
 
 void setup_microenvironment( void )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	
-	if( default_microenvironment_options.simulate_2D == true )
+	if( microenvironment.simulate_2D() == true )
 	{
-		std::cout << "Warning: overriding 2D setting to return to 3D" << std::endl; 
-		default_microenvironment_options.simulate_2D = false; 
+		std::cout << "Error: overriding 2D setting to return to 3D" << std::endl; 
+		std::exit(1);
 	}
 	
-	initialize_microenvironment(); 	
+	microenvironment.initialize();
 
 	return; 
 }	
@@ -200,7 +205,7 @@ void introduce_immune_cells( void )
 	// for the loop, deal with the (faster) norm squared 
 	for( int i=0; i < (*all_cells).size() ; i++ )
 	{
-		temp_radius = norm_squared( (*all_cells)[i]->position ); 
+		temp_radius = norm_squared( (*all_cells)[i]->position() );
 		if( temp_radius > tumor_radius )
 		{ tumor_radius = temp_radius; }
 	}
@@ -331,6 +336,7 @@ void setup_tissue( void )
 // custom cell phenotype function to scale immunostimulatory factor with hypoxia 
 void tumor_cell_phenotype_with_and_immune_stimulation( Cell* pCell, Phenotype& phenotype, double dt )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	static int cycle_start_index = live.find_phase_index( PhysiCell_constants::live ); 
 	static int cycle_end_index = live.find_phase_index( PhysiCell_constants::live ); 
 	static int oncoprotein_i = pCell->custom_data.find_variable_index( "oncoprotein" ); 
@@ -515,7 +521,7 @@ void immune_cell_motility( Cell* pCell, Phenotype& phenotype, double dt )
 	// if attached, biased motility towards director chemoattractant 
 	// otherwise, biased motility towards cargo chemoattractant 
 	
-	static int immune_factor_index = microenvironment.find_density_index( "immunostimulatory factor" ); 
+	static int immune_factor_index = microenvironment_i()->find_density_index( "immunostimulatory factor" ); 
 
 	// if not docked, attempt biased chemotaxis 
 	if( pCell->state.attached_cells.size() == 0 )
@@ -570,7 +576,7 @@ bool immune_cell_attempt_attachment( Cell* pAttacker, Cell* pTarget , double dt 
 	
 	if( pTarget->custom_data[oncoprotein_i] > oncoprotein_threshold && pTarget->phenotype.death.dead == false )
 	{
-		std::vector<double> displacement = pTarget->position - pAttacker->position;
+		std::vector<double> displacement = pTarget->position() - pAttacker->position();
 		double distance_scale = norm( displacement ); 
 		if( distance_scale > max_attachment_distance )
 		{ return false; } 
@@ -700,7 +706,7 @@ void immune_cell_rule( Cell* pCell, Phenotype& phenotype, double dt )
 
 void adhesion_contact_function( Cell* pActingOn, Phenotype& pao, Cell* pAttachedTo, Phenotype& pat , double dt )
 {
-	std::vector<double> displacement = pAttachedTo->position - pActingOn->position; 
+	std::vector<double> displacement = pAttachedTo->position() - pActingOn->position();
 	
 	static double max_elastic_displacement = pao.geometry.radius * pao.mechanics.relative_detachment_distance; 
 	static double max_displacement_squared = max_elastic_displacement*max_elastic_displacement; 

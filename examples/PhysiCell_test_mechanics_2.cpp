@@ -73,7 +73,9 @@
 #include <omp.h>
 #include <fstream>
 
+#include "../BioFVM/BioFVM.h"
 #include "../core/PhysiCell.h"
+#include "../core/PhysiCell_main_core_implementation.h"
 #include "../modules/PhysiCell_standard_modules.h" 
 
 using namespace BioFVM;
@@ -117,6 +119,9 @@ std::vector<std::vector<double>> create_sphere(double cell_radius, double sphere
 
 int main( int argc, char* argv[] )
 {
+	// this program does not load a config file, which would otherwise install the core
+	CoreImplementation::set_instance( new MainCoreImplementation() );
+
 	if(argc<=1)
 	{
 		std::cout<<"you need to provide dt as an argument"<<std::endl;

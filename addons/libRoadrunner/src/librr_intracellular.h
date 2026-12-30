@@ -8,6 +8,7 @@
 #include "../../../core/PhysiCell.h"
 #include "../../../core/PhysiCell_phenotype.h"
 #include "../../../core/PhysiCell_cell.h"
+#include "../../../BioFVM/BioFVM.h"
 #include "../../../modules/PhysiCell_pugixml.h"
 // #include "maboss_network.h"
 

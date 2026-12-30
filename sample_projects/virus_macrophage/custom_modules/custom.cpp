@@ -66,9 +66,11 @@
 */
 
 #include "./custom.h"
+#include "../BioFVM/BioFVM_vector.h"
 
 void create_cell_types( void )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	// set the random seed 
 	if (parameters.ints.find_index("random_seed") != -1)
 	{
@@ -167,21 +169,22 @@ void setup_microenvironment( void )
 	
 	// initialize BioFVM 
 	
-	initialize_microenvironment(); 	
+	microenvironment_i()->initialize();
 	
 	return; 
 }
 
 void setup_tissue( void )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	int nVirus = microenvironment.find_density_index( "virus" ); 
 	// create some cells near the origin
 	
-	double length_x = microenvironment.mesh.bounding_box[3] - 
-		microenvironment.mesh.bounding_box[0]; 
+	double length_x = microenvironment.get_mesh().bounding_box[3] - 
+		microenvironment.get_mesh().bounding_box[0]; 
 		
-	double length_y = microenvironment.mesh.bounding_box[4] - 
-		microenvironment.mesh.bounding_box[1]; 
+	double length_y = microenvironment.get_mesh().bounding_box[4] - 
+		microenvironment.get_mesh().bounding_box[1]; 
 		
 	Cell* pC;
 	
@@ -192,8 +195,8 @@ void setup_tissue( void )
 	for( int n = 0 ; n < number_of_infected_cells; n++ )
 	{
 		pC = create_cell(*pCD); 
-		double x = microenvironment.mesh.bounding_box[0] + UniformRandom() * length_x; 
-		double y = microenvironment.mesh.bounding_box[1] + UniformRandom() * length_y; 
+		double x = microenvironment.get_mesh().bounding_box[0] + UniformRandom() * length_x; 
+		double y = microenvironment.get_mesh().bounding_box[1] + UniformRandom() * length_y; 
 		pC->assign_position( x,y, 0.0 );
 		pC->phenotype.molecular.internalized_total_substrates[ nVirus ] = 1; 
 	}
@@ -202,8 +205,8 @@ void setup_tissue( void )
 
 	for( int n = 0 ; n < number_of_uninfected_cells ; n++ )
 	{
-		double x = microenvironment.mesh.bounding_box[0] + UniformRandom() * length_x; 
-		double y = microenvironment.mesh.bounding_box[1] + UniformRandom() * length_y; 
+		double x = microenvironment.get_mesh().bounding_box[0] + UniformRandom() * length_x; 
+		double y = microenvironment.get_mesh().bounding_box[1] + UniformRandom() * length_y; 
 		pC = create_cell(*pCD); 
 		pC->assign_position( x,y, 0.0 );
 	}
@@ -212,8 +215,8 @@ void setup_tissue( void )
 	
 	for( int n= 0 ; n < parameters.ints( "number_of_macrophages" ); n++ )
 	{
-		double x = microenvironment.mesh.bounding_box[0] + UniformRandom() * length_x; 
-		double y = microenvironment.mesh.bounding_box[1] + UniformRandom() * length_y; 
+		double x = microenvironment.get_mesh().bounding_box[0] + UniformRandom() * length_x; 
+		double y = microenvironment.get_mesh().bounding_box[1] + UniformRandom() * length_y; 
 		pC = create_cell( *pCD ); 
 		pC->assign_position( x,y, 0.0 );
 	}
@@ -241,7 +244,7 @@ std::vector<std::string> viral_coloring_function( Cell* pCell )
 	// start with flow cytometry coloring 
 	
 	std::vector<std::string> output = { "magenta" , "black" , "magenta", "black" }; 
-	static int nVirus = microenvironment.find_density_index( "virus" ); 
+	static int nVirus = microenvironment_i()->find_density_index( "virus" ); 
 	
 	static double min_virus = pCell->custom_data[ "min_virion_count" ];
 	static double max_virus = pCell->custom_data[ "burst_virion_count" ]; 
@@ -290,7 +293,7 @@ std::vector<std::string> viral_coloring_function_bar( Cell* pCell )
 	// start with flow cytometry coloring 
 	
 	std::vector<std::string> output = { "magenta" , "black" , "magenta", "black" }; 
-	static int nVirus = microenvironment.find_density_index( "virus" ); 
+	static int nVirus = microenvironment_i()->find_density_index( "virus" ); 
 	
 	static double min_virus = pCell->custom_data[ "min_virion_count" ];
 	static double max_virus = pCell->custom_data[ "burst_virion_count" ]; 
@@ -378,7 +381,7 @@ void macrophage_function( Cell* pCell, Phenotype& phenotype, double dt )
 {
 	// bookkeeping 
 	
-	static int nVirus = microenvironment.find_density_index( "virus" ); 
+	static int nVirus = microenvironment_i()->find_density_index( "virus" ); 
 	
 	static Cell_Definition* pMacrophage = find_cell_definition( "macrophage" ); 
 	
@@ -401,8 +404,8 @@ void macrophage_function( Cell* pCell, Phenotype& phenotype, double dt )
 		if( pTestCell != pCell && pTestCell->type != pMacrophage->type )
 		{
 			// calculate distance to the cell 
-			std::vector<double> displacement = pTestCell->position;
-			displacement -= pCell->position;
+			std::vector<double> displacement = pTestCell->position();
+			displacement -= pCell->position();
 			double distance = norm( displacement ); 
 			
 			double max_distance = pCell->phenotype.geometry.radius + 
@@ -427,6 +430,7 @@ void macrophage_function( Cell* pCell, Phenotype& phenotype, double dt )
 
 void epithelial_function( Cell* pCell, Phenotype& phenotype, double dt )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	// bookkeeping
 	
 	static int nVirus = microenvironment.find_density_index( "virus" ); 
@@ -471,6 +475,7 @@ void epithelial_function( Cell* pCell, Phenotype& phenotype, double dt )
 
 std::vector<double> integrate_total_substrates( void )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	// start with 0 vector 
 	std::vector<double> out( microenvironment.number_of_densities() , 0.0 ); 
 
@@ -478,7 +483,7 @@ std::vector<double> integrate_total_substrates( void )
 	for( unsigned int n = 0; n < microenvironment.number_of_voxels() ; n++ )
 	{
 		// out = out + microenvironment(n) * dV(n) 
-		axpy( &out , microenvironment.mesh.voxels[n].volume , microenvironment(n) ); 
+		axpy( &out , microenvironment.get_mesh().voxels[n].volume , microenvironment.density_vector(n) ); 
 	}
 
 	// inte
@@ -493,36 +498,40 @@ std::vector<double> integrate_total_substrates( void )
 
 void avoid_boundaries( Cell* pCell )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	// add velocity to steer clear of the boundaries 
-	static double Xmin = microenvironment.mesh.bounding_box[0]; 
-	static double Ymin = microenvironment.mesh.bounding_box[1]; 
-	static double Zmin = microenvironment.mesh.bounding_box[2]; 
+	static double Xmin = microenvironment.get_mesh().bounding_box[0]; 
+	static double Ymin = microenvironment.get_mesh().bounding_box[1]; 
+	static double Zmin = microenvironment.get_mesh().bounding_box[2]; 
 
-	static double Xmax = microenvironment.mesh.bounding_box[3]; 
-	static double Ymax = microenvironment.mesh.bounding_box[4]; 
-	static double Zmax = microenvironment.mesh.bounding_box[5]; 
+	static double Xmax = microenvironment.get_mesh().bounding_box[3]; 
+	static double Ymax = microenvironment.get_mesh().bounding_box[4]; 
+	static double Zmax = microenvironment.get_mesh().bounding_box[5]; 
 	
 	static double avoid_zone = 25; 
 	static double avoid_speed = -0.5; // must be negative 
 	
 	// near edge: 
 	bool near_edge = false; 
-	if( pCell->position[0] < Xmin + avoid_zone || pCell->position[0] > Xmax - avoid_zone )
+	if( pCell->position()[0] < Xmin + avoid_zone || pCell->position()[0] > Xmax - avoid_zone )
 	{ near_edge = true; } 
 	
-	if( pCell->position[1] < Ymin + avoid_zone || pCell->position[1] > Ymax - avoid_zone )
+	if( pCell->position()[1] < Ymin + avoid_zone || pCell->position()[1] > Ymax - avoid_zone )
 	{ near_edge = true; } 
 	
-	if( default_microenvironment_options.simulate_2D == false )
+	if( microenvironment.simulate_2D() == false )
 	{
-		if( pCell->position[2] < Zmin + avoid_zone || pCell->position[2] > Zmax - avoid_zone )
+		if( pCell->position()[2] < Zmin + avoid_zone || pCell->position()[2] > Zmax - avoid_zone )
 		{ near_edge = true; } 
 	}
 	
 	if( near_edge )
 	{
-		pCell->velocity = pCell->position; // move towards origin 
-		pCell->velocity *= avoid_speed; // move towards origin 
+		for (int i=0; i < 3; i++ )
+		{
+			pCell->velocity[i] = pCell->position().get(i); // move towards origin
+			pCell->velocity[i] *= avoid_speed; // move towards origin
+		}
 	}
 	
 	return; 

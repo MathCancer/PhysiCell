@@ -28,7 +28,7 @@ void physimess_update_cell_velocity( Cell* pCell, Phenotype& phenotype, double d
         // Here I changed this, because here we don't have access to the old position, and I didn't want to track the old position
         // So I'm using the previous velocity, which is not exactly the same (because of Adams-Bashforth), but is a good proxy
         // if (dist(pCell->old_position, pCell->position) < movement_threshold) {
-        if (norm(pCell->get_previous_velocity())*mechanics_dt < movement_threshold) {
+        if (norm(pCell->previous_velocity)*mechanics_dt < movement_threshold) {
 			static_cast<PhysiMeSS_Cell*>(pCell)->stuck_counter++;
         } else {
             static_cast<PhysiMeSS_Cell*>(pCell)->stuck_counter = 0;
@@ -219,33 +219,33 @@ void fibre_agent_SVG(std::ofstream& os, PhysiCell::Cell* pC, double z_slice, std
 		int crosslinks = pFibre->X_crosslink_count;
         if (crosslinks >= 3){
 			// if fibre has cross-links different colour than if not
-			Write_SVG_line(os, (pC->position)[0] - (pFibre->mLength) * (pC->state.orientation)[0] - X_lower,
-							(pC->position)[1] - (pFibre->mLength) * (pC->state.orientation)[1] - Y_lower,
-							(pC->position)[0] + (pFibre->mLength) * (pC->state.orientation)[0] - X_lower,
-							(pC->position)[1] + (pFibre->mLength) * (pC->state.orientation)[1] - Y_lower,
+			Write_SVG_line(os, (pC->position())[0] - (pFibre->mLength) * (pC->state.orientation)[0] - X_lower,
+							(pC->position())[1] - (pFibre->mLength) * (pC->state.orientation)[1] - Y_lower,
+							(pC->position())[0] + (pFibre->mLength) * (pC->state.orientation)[0] - X_lower,
+							(pC->position())[1] + (pFibre->mLength) * (pC->state.orientation)[1] - Y_lower,
 							4.0, "darkblue");
 		}
 		else if (crosslinks == 2){
 			// if fibre has cross-links different colour than if not
-			Write_SVG_line(os, (pC->position)[0] - (pFibre->mLength) * (pC->state.orientation)[0] - X_lower,
-							(pC->position)[1] - (pFibre->mLength) * (pC->state.orientation)[1] - Y_lower,
-							(pC->position)[0] + (pFibre->mLength) * (pC->state.orientation)[0] - X_lower,
-							(pC->position)[1] + (pFibre->mLength) * (pC->state.orientation)[1] - Y_lower,
+			Write_SVG_line(os, (pC->position())[0] - (pFibre->mLength) * (pC->state.orientation)[0] - X_lower,
+							(pC->position())[1] - (pFibre->mLength) * (pC->state.orientation)[1] - Y_lower,
+							(pC->position())[0] + (pFibre->mLength) * (pC->state.orientation)[0] - X_lower,
+							(pC->position())[1] + (pFibre->mLength) * (pC->state.orientation)[1] - Y_lower,
 							4.0, "blue");
 		}
 		else if (crosslinks == 1){
 			// if fibre has cross-links different colour than if not
-			Write_SVG_line(os, (pC->position)[0] - (pFibre->mLength) * (pC->state.orientation)[0] - X_lower,
-							(pC->position)[1] - (pFibre->mLength) * (pC->state.orientation)[1] - Y_lower,
-							(pC->position)[0] + (pFibre->mLength) * (pC->state.orientation)[0] - X_lower,
-							(pC->position)[1] + (pFibre->mLength) * (pC->state.orientation)[1] - Y_lower,
+			Write_SVG_line(os, (pC->position())[0] - (pFibre->mLength) * (pC->state.orientation)[0] - X_lower,
+							(pC->position())[1] - (pFibre->mLength) * (pC->state.orientation)[1] - Y_lower,
+							(pC->position())[0] + (pFibre->mLength) * (pC->state.orientation)[0] - X_lower,
+							(pC->position())[1] + (pFibre->mLength) * (pC->state.orientation)[1] - Y_lower,
 							4.0, "steelblue");
 		}
 		else {
-    		Write_SVG_line(os, (pC->position)[0] - (pFibre->mLength) * (pC->state.orientation)[0] - X_lower,
-							(pC->position)[1] - (pFibre->mLength) * (pC->state.orientation)[1] - Y_lower,
-							(pC->position)[0] + (pFibre->mLength) * (pC->state.orientation)[0] - X_lower,
-							(pC->position)[1] + (pFibre->mLength) * (pC->state.orientation)[1] - Y_lower,
+    		Write_SVG_line(os, (pC->position())[0] - (pFibre->mLength) * (pC->state.orientation)[0] - X_lower,
+							(pC->position())[1] - (pFibre->mLength) * (pC->state.orientation)[1] - Y_lower,
+							(pC->position())[0] + (pFibre->mLength) * (pC->state.orientation)[0] - X_lower,
+							(pC->position())[1] + (pFibre->mLength) * (pC->state.orientation)[1] - Y_lower,
 							4.0, "lightskyblue");
 		}
 

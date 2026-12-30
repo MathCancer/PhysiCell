@@ -74,7 +74,9 @@
 #include <fstream>
 #include <time.h>
 
+#include "../BioFVM/BioFVM.h"
 #include "../core/PhysiCell.h"
+#include "../core/PhysiCell_main_core_implementation.h"
 #include "../modules/PhysiCell_standard_modules.h"   
 
 using namespace BioFVM;
@@ -121,27 +123,31 @@ double distance_to_membrane_duct(Cell* pCell, Phenotype& phenotype, double dummy
 {
 	double epsillon= 1e-7;
 	//Note that this function assumes that duct cap center is located at <0, 0, 0>
-	if(pCell->position[0]>=0) // Cell is within the cylinder part of the duct
+	if(pCell->position()[0]>=0) // Cell is within the cylinder part of the duct
 	{
-		double distance_to_x_axis= sqrt(pCell->position[1]* pCell->position[1] + pCell->position[2]*pCell->position[2]);
+		const double z = pCell->position().get(2);
+		double distance_to_x_axis= sqrt(pCell->position()[1]* pCell->position()[1] + z*z);
 		distance_to_x_axis = std::max(distance_to_x_axis, epsillon);		// prevents division by zero
 		pCell->displacement[0]=0; 
-		pCell->displacement[1]= -pCell->position[1]/ distance_to_x_axis; 
-		pCell->displacement[2]= -pCell->position[2]/ distance_to_x_axis; 
+		pCell->displacement[1]= -pCell->position()[1]/ distance_to_x_axis; 
+		pCell->displacement[2]= -z/ distance_to_x_axis; 
 		return fabs(duct_radius- distance_to_x_axis);
 	}
 	
 	// Cell is inside the cap of the duct
-	double distance_to_origin= dist(pCell->position, {0.0,0.0,0.0});  // distance to the origin 
+	double distance_to_origin= dist(pCell->position(), {0.0,0.0,0.0});  // distance to the origin
 	distance_to_origin = std::max(distance_to_origin, epsillon);			  // prevents division by zero
-	pCell->displacement[0]= -pCell->position[0]/ distance_to_origin;
-	pCell->displacement[1]= -pCell->position[1]/ distance_to_origin;
-	pCell->displacement[2]= -pCell->position[2]/ distance_to_origin;
+	pCell->displacement[0]= -pCell->position()[0]/ distance_to_origin;
+	pCell->displacement[1]= -pCell->position()[1]/ distance_to_origin;
+	pCell->displacement[2]= -pCell->position().get(2)/ distance_to_origin;
 	return fabs(duct_radius- distance_to_origin);
 }
 
 int main( int argc, char* argv[] )
 {
+	// this program does not load a config file, which would otherwise install the core
+	CoreImplementation::set_instance( new MainCoreImplementation() );
+
 	bool DEBUG=false;
 	double t = 0.0; 
 	double dt = 0.01; // reaction-diffusion time-step
@@ -277,8 +283,8 @@ int main( int argc, char* argv[] )
 			pCell->phenotype.cycle.current_phase().entry_function( pCell, pCell->phenotype, dt);
 		// pCell->parameters.necrosis_type= PhysiCell_constants::deterministic_necrosis;
 	}
-	for(int i=0;i<all_basic_agents.size();i++){
-		all_basic_agents[i]->set_internal_uptake_constants(dt); 
+	for(int i=0;i<(*all_cells).size();i++){
+		(*all_cells)[i]->set_internal_uptake_constants(dt); 
 	}
 	
 	
@@ -317,7 +323,6 @@ int main( int argc, char* argv[] )
 				t_next_output_time += t_output_interval;						
 			}
 			// std::cout<<__LINE__<<std::endl;			
-			microenvironment.simulate_cell_sources_and_sinks( dt );
 			microenvironment.simulate_diffusion_decay( dt );
 			((Cell_Container *)microenvironment.agent_container)->update_all_cells(t, cell_cycle_dt, mechanics_dt, dt);		
 			t += dt; 

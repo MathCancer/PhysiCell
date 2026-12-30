@@ -101,6 +101,7 @@ int main( int argc, char* argv[] )
 	}
 	if( !XML_status )
 	{ exit(-1); }
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	
 	// copy config file to output directry 
 	system( copy_command ); 
@@ -221,7 +222,7 @@ int main( int argc, char* argv[] )
 			for(int n=0; n < all_cells->size(); n++)
 			  {
 			    PhysiCell::Cell* pCell = (*all_cells)[n];
-				std::cout << "Updating " << pCell->ID << " dFBA model bounds" << std::endl;
+				std::cout << "Updating " << pCell->ID() << " dFBA model bounds" << std::endl;
 			    update_cell(pCell, pCell->phenotype, diffusion_dt);
 			  }
 			
@@ -229,7 +230,7 @@ int main( int argc, char* argv[] )
 			microenvironment.simulate_diffusion_decay( diffusion_dt );
 			
 			// run PhysiCell 
-			((Cell_Container *)microenvironment.agent_container)->update_all_cells( PhysiCell_globals.current_time );
+			((Cell_Container *)microenvironment.get_agent_container())->update_all_cells( PhysiCell_globals.current_time );
 			
 			PhysiCell_globals.current_time += diffusion_dt;
 		}

@@ -74,6 +74,7 @@
 #include <fstream>
 #include <string>
 
+#include "./BioFVM/BioFVM.h"
 #include "./core/PhysiCell.h"
 #include "./modules/PhysiCell_standard_modules.h"
 
@@ -95,6 +96,7 @@ int main( int argc, char* argv[] )
 	{ XML_status = load_PhysiCell_config_file( "./config/PhysiCell_settings.xml" ); }
 	if( !XML_status )
 	{ exit(-1); }
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	
 	// OpenMP setup
 	omp_set_num_threads(PhysiCell_settings.omp_num_threads);
@@ -212,7 +214,7 @@ int main( int argc, char* argv[] )
 			// microenvironment.simulate_diffusion_decay( diffusion_dt );
 			
 			// run PhysiCell 
-			((Cell_Container *)microenvironment.agent_container)->update_all_cells( PhysiCell_globals.current_time );
+			((Cell_Container *)microenvironment.get_agent_container())->update_all_cells( PhysiCell_globals.current_time );
 			
 			/*
 			  Custom add-ons could potentially go here. 

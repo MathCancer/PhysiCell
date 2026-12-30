@@ -83,7 +83,7 @@ void create_cell_types( void )
 	*/ 
 	
 	initialize_default_cell_definition(); 
-	cell_defaults.phenotype.secretion.sync_to_microenvironment( &microenvironment ); 
+	cell_defaults.phenotype.secretion.sync_to_microenvironment( microenvironment_i() ); 
 	
 	cell_defaults.functions.volume_update_function = standard_volume_update_function;
 	cell_defaults.functions.update_velocity = standard_update_cell_velocity;
@@ -148,22 +148,23 @@ void setup_microenvironment( void )
 	
 	// initialize BioFVM 
 	
-	initialize_microenvironment(); 	
+	microenvironment_i()->initialize();
 	
 	return; 
 }
 
 void setup_tissue( void )
 {
-	double Xmin = microenvironment.mesh.bounding_box[0]; 
-	double Ymin = microenvironment.mesh.bounding_box[1]; 
-	double Zmin = microenvironment.mesh.bounding_box[2]; 
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
+	double Xmin = microenvironment.get_mesh().bounding_box[0]; 
+	double Ymin = microenvironment.get_mesh().bounding_box[1]; 
+	double Zmin = microenvironment.get_mesh().bounding_box[2]; 
 
-	double Xmax = microenvironment.mesh.bounding_box[3]; 
-	double Ymax = microenvironment.mesh.bounding_box[4]; 
-	double Zmax = microenvironment.mesh.bounding_box[5]; 
+	double Xmax = microenvironment.get_mesh().bounding_box[3]; 
+	double Ymax = microenvironment.get_mesh().bounding_box[4]; 
+	double Zmax = microenvironment.get_mesh().bounding_box[5]; 
 	
-	if( default_microenvironment_options.simulate_2D == true )
+	if( microenvironment.simulate_2D() == true )
 	{
 		Zmin = 0.0; 
 		Zmax = 0.0; 
@@ -212,33 +213,34 @@ void contact_function( Cell* pMe, Phenotype& phenoMe , Cell* pOther, Phenotype& 
 
 void treatment_function () 
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	if (PhysiCell::parameters.bools.find_index("treatment") != -1) 
 	{
-		int treatment_substrate_index = BioFVM::microenvironment.find_density_index(PhysiCell::parameters.strings("treatment_substrate"));
+		int treatment_substrate_index = microenvironment.find_density_index(PhysiCell::parameters.strings("treatment_substrate"));
 
 		if (PhysiCell::parameters.bools("treatment")){
 		
 			if (
 				(((int)PhysiCell::PhysiCell_globals.current_time) % PhysiCell::parameters.ints("treatment_period")) == 0 
-				&& !BioFVM::microenvironment.get_substrate_dirichlet_activation(treatment_substrate_index)
+				&& !microenvironment.get_substrate_dirichlet_activation(treatment_substrate_index)
 			)
 			{
 				std::cout << PhysiCell::parameters.strings("treatment_substrate") << " activation at t=" << PhysiCell::PhysiCell_globals.current_time << std::endl;
-				BioFVM::microenvironment.set_substrate_dirichlet_activation(treatment_substrate_index, true);	
+				microenvironment.set_substrate_dirichlet_activation(treatment_substrate_index, true);	
 			}
 
 			if (
 				(((int)PhysiCell::PhysiCell_globals.current_time) % PhysiCell::parameters.ints("treatment_period")) == PhysiCell::parameters.ints("treatment_duration") 
-				&& BioFVM::microenvironment.get_substrate_dirichlet_activation(treatment_substrate_index)
+				&& microenvironment.get_substrate_dirichlet_activation(treatment_substrate_index)
 			)
 			{
 				std::cout << PhysiCell::parameters.strings("treatment_substrate") << " inactivation at t=" << PhysiCell::PhysiCell_globals.current_time << std::endl;
-				BioFVM::microenvironment.set_substrate_dirichlet_activation(treatment_substrate_index, false);	
+				microenvironment.set_substrate_dirichlet_activation(treatment_substrate_index, false);	
 			}
 			
-		} else if ( BioFVM::microenvironment.get_substrate_dirichlet_activation(treatment_substrate_index) ){
+		} else if ( microenvironment.get_substrate_dirichlet_activation(treatment_substrate_index) ){
 			std::cout << PhysiCell::parameters.strings("treatment_substrate") << " inactivation (NO TREATMENT) at t=" << PhysiCell::PhysiCell_globals.current_time << std::endl;
-			BioFVM::microenvironment.set_substrate_dirichlet_activation(treatment_substrate_index, false);	
+			microenvironment.set_substrate_dirichlet_activation(treatment_substrate_index, false);	
 		}
 	}
 }

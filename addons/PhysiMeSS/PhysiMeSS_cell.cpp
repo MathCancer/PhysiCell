@@ -13,7 +13,7 @@ PhysiMeSS_Cell::PhysiMeSS_Cell()
 void PhysiMeSS_Cell::register_fibre_voxels() 
 {
     //a cell will be in one voxel
-    int voxel = this->get_container()->underlying_mesh.nearest_voxel_index(this->position);
+    int voxel = this->get_container()->underlying_mesh.nearest_voxel_index(this->position());
     physimess_voxels.push_back(voxel);
 
 }
@@ -29,7 +29,7 @@ void PhysiMeSS_Cell::add_potentials_from_fibre(PhysiMeSS_Fibre* pFibre)
 {
     
     double distance = 0.0;
-    pFibre->nearest_point_on_fibre(position, displacement);
+    pFibre->nearest_point_on_fibre(position(), displacement);
     for (int index = 0; index < 3; index++) {
         distance += displacement[index] * displacement[index];
     }
@@ -80,7 +80,7 @@ void PhysiMeSS_Cell::add_potentials_from_fibre(PhysiMeSS_Fibre* pFibre)
     double fibre_adhesion = 0;
     double fibre_repulsion = 0;
     if (distance < max_interactive_distance) {
-        const std::vector<double> previous_velocity = get_previous_velocity();
+        const std::vector<double> previous_velocity = this->previous_velocity;
         double cell_velocity_dot_fibre_direction = 0.;
         for (unsigned int j = 0; j < 3; j++) {
             cell_velocity_dot_fibre_direction += pFibre->state.orientation[j] * previous_velocity[j];
@@ -123,7 +123,7 @@ void PhysiMeSS_Cell::degrade_fibre(PhysiMeSS_Fibre* pFibre)
 {
     
     double distance = 0.0;
-    pFibre->nearest_point_on_fibre(position, displacement);
+    pFibre->nearest_point_on_fibre(position(), displacement);
     for (int index = 0; index < 3; index++) {
         distance += displacement[index] * displacement[index];
     }

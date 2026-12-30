@@ -5,6 +5,8 @@
 #include <list>
 
 #include "../../core/PhysiCell.h"
+#include "../../BioFVM/BioFVM_vector.h"
+#include "../../BioFVM/BioFVM_microenvironment_interface.h"
 
 // using namespace PhysiCell;
 
