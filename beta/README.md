@@ -57,10 +57,10 @@ from the PhysiCell root directory. See a script's header for usage.
 
 | Script | Summary |
 |---|---|
-| `test_build_samples.sh` | Step 1: builds each sample project into a folder in `user_projects/`. |
-| `test_run_samples.py` | Step 2: compiles and runs each project built by `test_build_samples.sh`, with a short `max_time`. |
+| `test_build_samples.py` | Step 1, compile all (non-intracellular) sample projects |
+| `test_run_samples.py` | Step 2: loads, compiles and runs each project in `user_projects/`, writing to `output_<proj>/`, with the `max_time` values set in the script. Skips cancer_immune unless `--cancer-immune`; `--help` for usage. |
 | `test_run_sample.py` | Runs one sample executable after making its .xml deterministic (fixed cycle and death durations, one thread). |
-| `test_plot_svgs_montage.py` | Makes an ImageMagick montage of each sample project's final .svg. |
+| `test_plot_svgs_montage.py` | Step 3: converts each sample project's final .svg into a `p<NN>.jpg` labeled with the project name, and prints the ImageMagick `montage` command to combine them. Skips cancer_immune unless `--cancer-immune`; `--help` for usage. |
 | `test_diff_svg.py` | Diffs the matching snapshot .svg files in two output directories. |
 | `test_diffs_svg.py` | Diffs the snapshot .svg files of each sample project's `output_*` folder between two test runs. |
 | `update_Makefiles.py` | Adds a command to the `reset` target of every sample project's Makefile (needs `gsed`). |

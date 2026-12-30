@@ -15,17 +15,34 @@
 # output_celltypes3/       output_physimess/        output_worm/
 # output_custom_division/  output_pred_prey/
 #
+#  Run via:
+#  $ python beta/test_plot_svgs_montage.py
+#    to also include the (3D) cancer_immune sample, which is skipped by default:
+#  $ python beta/test_plot_svgs_montage.py --cancer-immune
+#    for usage:
+#  $ python beta/test_plot_svgs_montage.py --help
+#
 
+import argparse
 import subprocess
 import os
 import glob
 import time
 
+parser = argparse.ArgumentParser(
+    description="Convert the final .svg in each sample's output_<proj> folder to a labeled "
+                "p<NN>.jpg, for assembling into a montage. Requires ImageMagick. "
+                "Run it from the PhysiCell root directory.")
+parser.add_argument("--cancer-immune", action="store_true",
+                    help="also include output_cancer_immune (skipped by default)")
+args = parser.parse_args()
+
 output_dirs = ["output_template", "output_biorobots", "output_cancer_biorobots", "output_celltypes3", "output_hetero", "output_pred_prey", "output_virus_mac", "output_worm", "output_interaction", "output_mechano", "output_rules", "output_physimess", "output_custom_division"] 
 # output_dirs = ["output_template"] 
 
 # optionally the 3D model
-output_dirs.append("output_cancer_immune")
+if args.cancer_immune:
+    output_dirs.append("output_cancer_immune")
 
 all_svgs = []
 count = 0
@@ -50,5 +67,11 @@ for k in range(count):
     print(cmd)
     p = subprocess.run(cmd)
 
+    # annotate upper-right of the jpg with its output directory name
+    cmd = ["convert", outfile, "-gravity", "NorthEast", "-pointsize", "14", "-fill", "black",
+           "-annotate", "+5+25", output_dirs[k][7:], outfile]
+    print(cmd)
+    p = subprocess.run(cmd)
+
 print("To assemble the montage, run:")
-print("montage -geometry +0+0 -tile 3x9 p*.jpg final_montage.jpg")
+print("montage -geometry +0+0 -tile 5x3 p*.jpg final_montage.jpg")
