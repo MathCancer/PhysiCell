@@ -3940,17 +3940,30 @@ std::vector<Cell*> find_nearby_cells( Cell* pCell )
 	return neighbors; 
 }
 
+// distance between two positions, read directly from the views: converting them to 
+// std::vector<double> would allocate memory for every pair of cells 
+static double distance_between( const Vector_View& position1 , const Vector_View& position2 )
+{
+	double out = 0.0; 
+	for( int i = 0 ; i < 3 ; i++ )
+	{
+		double difference = position1.get(i) - position2.get(i); 
+		out += difference * difference; 
+	}
+	return sqrt( out ); 
+}
+
 std::vector<Cell*> find_nearby_interacting_cells( Cell* pCell )
 {
 	std::vector<Cell*> neighbors = {}; 
+	const Vector_View my_position = pCell->position(); 
 
 	// First check the neighbors in my current voxel
 	std::vector<Cell*>::iterator neighbor;
 	std::vector<Cell*>::iterator end = pCell->get_container()->agent_grid[pCell->get_current_mechanics_voxel_index()].end();
 	for( neighbor = pCell->get_container()->agent_grid[pCell->get_current_mechanics_voxel_index()].begin(); neighbor != end; ++neighbor)
 	{
-		std::vector<double> displacement = (*neighbor)->position() - pCell->position(); 
-		double distance = norm( displacement ); 
+		double distance = distance_between( (*neighbor)->position() , my_position ); 
 		if( distance <= pCell->phenotype.mechanics.relative_maximum_adhesion_distance * pCell->phenotype.geometry.radius 
 			+ (*neighbor)->phenotype.mechanics.relative_maximum_adhesion_distance * (*neighbor)->phenotype.geometry.radius 
 			&& (*neighbor) != pCell )
@@ -3971,8 +3984,7 @@ std::vector<Cell*> find_nearby_interacting_cells( Cell* pCell )
 		end = pCell->get_container()->agent_grid[*neighbor_voxel_index].end();
 		for(neighbor = pCell->get_container()->agent_grid[*neighbor_voxel_index].begin();neighbor != end; ++neighbor)
 		{
-			std::vector<double> displacement = (*neighbor)->position() - pCell->position(); 
-			double distance = norm( displacement ); 
+			double distance = distance_between( (*neighbor)->position() , my_position ); 
 			if( distance <= pCell->phenotype.mechanics.relative_maximum_adhesion_distance * pCell->phenotype.geometry.radius 
 				+ (*neighbor)->phenotype.mechanics.relative_maximum_adhesion_distance * (*neighbor)->phenotype.geometry.radius
 				&& (*neighbor) != pCell	)
