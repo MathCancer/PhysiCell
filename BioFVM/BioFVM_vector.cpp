@@ -319,6 +319,15 @@ void randomize( std::vector<double>* v )
 
 /* axpy and related BLAS-type operations */ 
 
+void axpy( std::vector<double>* y, const double& a , const double* x )
+{
+ for( unsigned int i=0; i < (*y).size() ; i++ )
+ {
+  (*y)[i] += a * x[i] ; 
+ }
+ return ; 
+}
+
 void axpy( std::vector<double>* y, const double& a , const std::vector<double>& x )
 {
  for( unsigned int i=0; i < (*y).size() ; i++ )
@@ -326,6 +335,13 @@ void axpy( std::vector<double>* y, const double& a , const std::vector<double>& 
   (*y)[i] += a * x[i] ; 
  }
  return ; 
+}
+
+void axpy( Vector_View y, const double& a , const std::vector<double>& x )
+{
+ for( int i=0; i < y.size(); i++ )
+ { y[i] += a * x[i]; }
+ return;
 }
 
 void axpy( std::vector<double>* y, const std::vector<double>& a , const std::vector<double>& x )
@@ -486,6 +502,20 @@ void vector_to_list( const std::vector<double>& vect , char*& buffer , char deli
 		position += sprintf( buffer+position , "%.7e%c" , vect[j] , delim ); 
 	}
 	sprintf( buffer + position , "%.7e" , vect[ vect.size()-1 ] ); 
+	return; 
+}
+
+void ptr_to_list( const double* vect , int size , char*& buffer , char delim )
+{ 
+	// %.7e is approximately the same at matlab longe for single precision. 
+	// If you want better precision, use a binary data format like matlab, or (in the future) HDF 
+
+	int position = 0; 
+	for( int j=0; j < size-1 ; j++ )
+	{
+		position += sprintf( buffer+position , "%.7e%c" , vect[j] , delim ); 
+	}
+	sprintf( buffer + position , "%.7e" , vect[ size-1 ] ); 
 	return; 
 }
 

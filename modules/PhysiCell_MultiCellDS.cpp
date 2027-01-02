@@ -66,6 +66,8 @@
 */
  
 #include "PhysiCell_MultiCellDS.h"
+#include "../BioFVM/BioFVM_basic_agent.h"
+#include "../BioFVM/BioFVM_microenvironment_interface.h"
 #ifdef ADDON_PHYSIBOSS
 #include "../addons/PhysiBoSS/src/maboss_intracellular.h"	
 #endif
@@ -73,7 +75,7 @@ namespace PhysiCell{
 
 void add_PhysiCell_cell_to_open_xml_pugi(  pugi::xml_document& xml_dom, Cell& C ); // not implemented -- future edition 
 
-void add_PhysiCell_cells_to_open_xml_pugi( pugi::xml_document& xml_dom, std::string filename_base, Microenvironment& M  )
+void add_PhysiCell_cells_to_open_xml_pugi( pugi::xml_document& xml_dom, std::string filename_base, Microenvironment_Interface& M  )
 {
 	std::cout << "Warning: " << __FUNCTION__ << " is deprecated and has been removed." << std::endl; 
 		
@@ -82,7 +84,7 @@ void add_PhysiCell_cells_to_open_xml_pugi( pugi::xml_document& xml_dom, std::str
 
 void add_PhysiCell_to_open_xml_pugi( pugi::xml_document& xml_dom , std::string filename_base, double current_simulation_time , Microenvironment& M );
 
-void save_PhysiCell_to_MultiCellDS_xml_pugi( std::string filename_base , Microenvironment& M , double current_simulation_time)
+void save_PhysiCell_to_MultiCellDS_xml_pugi( std::string filename_base , Microenvironment_Interface& M, double current_simulation_time)
 {
 	std::cout << __LINE__ << " " << __FUNCTION__ << std::endl; 
 
@@ -105,7 +107,7 @@ void save_PhysiCell_to_MultiCellDS_xml_pugi( std::string filename_base , Microen
 }
 
 
-void save_PhysiCell_to_MultiCellDS_v2( std::string filename_base , Microenvironment& M , double current_simulation_time)
+void save_PhysiCell_to_MultiCellDS_v2( std::string filename_base , Microenvironment_Interface& M, double current_simulation_time)
 {
 	// std::cout << __LINE__ << " " << __FUNCTION__ << std::endl; // we use this one July 2024
 
@@ -190,12 +192,12 @@ void add_variable_to_labels( std::vector<std::string>& data_names ,
 	return; 
 }
 
-void add_PhysiCell_cells_to_open_xml_pugi_v2( pugi::xml_document& xml_dom, std::string filename_base, Microenvironment& M  ) 
+void add_PhysiCell_cells_to_open_xml_pugi_v2( pugi::xml_document& xml_dom, std::string filename_base, Microenvironment_Interface& M  )
 {
 	// std::cout << __LINE__ << " " << __FUNCTION__ << std::endl; // we use this one July 2024
 
 	// get number of substrates 
-	static int m =  microenvironment.number_of_densities(); // number_of_substrates  
+	static int m =  M.number_of_densities(); // number_of_substrates  
 	// get number of cell types
 	static int n = cell_definition_indices_by_name.size(); // number_of_cell_types
 	// get number of death models 
@@ -629,9 +631,9 @@ void add_PhysiCell_cells_to_open_xml_pugi_v2( pugi::xml_document& xml_dom, std::
 		temp = new char [1024]; 
 		initialized = true; 
 		
-		sprintf( rate_chars, "1/%s" , M.time_units.c_str() ); 
-		sprintf( volume_chars, "%s^3" , M.spatial_units.c_str() ); 
-		sprintf( diffusion_chars , "%s^2/%s", M.spatial_units.c_str() , M.time_units.c_str() ); 
+		sprintf( rate_chars, "1/%s" , M.get_time_units().c_str() ); 
+		sprintf( volume_chars, "%s^3" , M.get_spatial_units().c_str() ); 
+		sprintf( diffusion_chars , "%s^2/%s", M.get_spatial_units().c_str() , M.get_time_units().c_str() ); 
 	}
 
 	node = node.child( "cell_populations" ); 
@@ -788,7 +790,8 @@ void add_PhysiCell_cells_to_open_xml_pugi_v2( pugi::xml_document& xml_dom, std::
 		dTemp = (double) pCell->ID;
 		std::fwrite( &( dTemp ) , sizeof(double) , 1 , fp ); 
 		// name = "position";    NOTE very different syntax for writing vectors!
-        std::fwrite( pCell->position.data() , sizeof(double) , 3 , fp );
+		const std::vector<double> position = pCell->position(); // z is zero if it is not stored (2D)
+		std::fwrite( position.data() , sizeof(double) , 3 , fp );
 		// name = "total_volume"; 
 		std::fwrite( &( pCell->phenotype.volume.total ) , sizeof(double) , 1 , fp ); 
 		// name = "cell_type"; 
@@ -820,7 +823,7 @@ void add_PhysiCell_cells_to_open_xml_pugi_v2( pugi::xml_document& xml_dom, std::
 		// name = "velocity"; 
 		// Cell::update_position() zeroes velocity after each position update, so at save time
 		// the most recently computed velocity lives in previous_velocity.
-		std::fwrite( pCell->get_previous_velocity().data() , sizeof(double) , 3 , fp );
+		std::fwrite( pCell->previous_velocity.data() , sizeof(double) , 3 , fp );
 		// name = "pressure"; 
 		std::fwrite( &( pCell->state.simple_pressure ) , sizeof(double) , 1 , fp ); 
 		// name = "number_of_nuclei"; 
@@ -1254,11 +1257,11 @@ void write_attached_cells_graph( std::string filename )
 
 	for( int i=0 ; i < (*all_cells).size(); i++ )
 	{
-		buffer << (*all_cells)[i]->ID << ": " ; 
+		buffer << (*all_cells)[i]->ID << ": " ;
 		int size = (*all_cells)[i]->state.attached_cells.size(); 
 		for( int j=0 ; j < size; j++ )
 		{
-			buffer << (*all_cells)[i]->state.attached_cells[j]->ID; 
+			buffer << (*all_cells)[i]->state.attached_cells[j]->ID;
 			if( j != size-1 )
 			{ buffer << ","; }
 		}
@@ -1434,18 +1437,18 @@ int resume_from_MultiCellDS(std::string folder_path, std::string xml_filename, b
 
     // pugi::xml_node microenv_data = doc.child("MultiCellDS").child("microenvironment").child("filename").child("data");
 
-    int retval = recreate_sim_state(cells_mat_filename, microenvironment, custom_data_vars, create_cells, debug_print);
+    int retval = recreate_sim_state(cells_mat_filename, *microenvironment_i(), custom_data_vars, create_cells, debug_print);
 
     return 0;
 }
 
-int recreate_sim_state(std::string filename, Microenvironment& M,   
+int recreate_sim_state(std::string filename, Microenvironment_Interface& M,   
     std::vector<std::pair<std::string, int>> custom_data_vars, bool create_cells, bool debug_print)
 {
     std::cout << "------- " << __FUNCTION__ << std::endl;
 
     // Get number of substrates, cell types, death models
-    static int m_densities = microenvironment.number_of_densities();
+    static int m_densities = M.number_of_densities();
     static int n_cell_types = cell_definition_indices_by_name.size();
     std::cout << "------- number_of_densities= " << m_densities << std::endl;
     std::cout << "------- number of cell types= " << n_cell_types << std::endl;
@@ -1893,8 +1896,6 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         { std::cout << "------ motility:\n"; }
             
         // fread(pCell->phenotype.secretion.secretion_rates.data(), sizeof(double), m, fp);
-        if (create_cells)
-        { pCell->phenotype.secretion.secretion_rates.resize(m_densities); }
         for (int idx=0; idx < m_densities; idx++)
         {
             fread(&dTemp, sizeof(double), 1, fp);
@@ -1905,8 +1906,6 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         }
 
         // fread(pCell->phenotype.secretion.uptake_rates.data(), sizeof(double), m, fp);
-        if (create_cells)
-        { pCell->phenotype.secretion.uptake_rates.resize(m_densities); }
         for (int idx=0; idx < m_densities; idx++)
         {
             fread(&dTemp, sizeof(double), 1, fp);
@@ -1917,8 +1916,6 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         }
 
         // fread(pCell->phenotype.secretion.saturation_densities.data(), sizeof(double), m, fp);
-        if (create_cells)
-        { pCell->phenotype.secretion.saturation_densities.resize(m_densities); }
         for (int idx=0; idx < m_densities; idx++)
         {
             fread(&dTemp, sizeof(double), 1, fp);
@@ -1929,9 +1926,6 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         }
 
         // fread(pCell->phenotype.secretion.net_export_rates.data(), sizeof(double), m, fp);
-        if (create_cells)
-        { pCell->phenotype.secretion.net_export_rates.resize(m_densities); }
-
         for (int idx=0; idx < m_densities; idx++)
         {
             fread(&dTemp, sizeof(double), 1, fp);
@@ -1945,8 +1939,6 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         // Molecular
         if (debug_print)
         { std::cout << "------ molecular:\n"; }
-        if (create_cells)
-        { pCell->phenotype.molecular.internalized_total_substrates.resize(m_densities); }
 
         for (int idx=0; idx < m_densities; idx++)
         {
@@ -1958,8 +1950,6 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         }
 
         // fread(pCell->phenotype.molecular.fraction_released_at_death.data(), sizeof(double), m, fp);
-        if (create_cells)
-        { pCell->phenotype.molecular.fraction_released_at_death.resize(m_densities); }
 
         for (int idx=0; idx < m_densities; idx++)
         {
@@ -1971,8 +1961,6 @@ int recreate_sim_state(std::string filename, Microenvironment& M,
         }
 
         // fread(pCell->phenotype.molecular.fraction_transferred_when_ingested.data(), sizeof(double), m, fp);
-        if (create_cells)
-        { pCell->phenotype.molecular.fraction_transferred_when_ingested.resize(m_densities); }
         for (int idx=0; idx < m_densities; idx++)
         {
             fread(&dTemp, sizeof(double), 1, fp);

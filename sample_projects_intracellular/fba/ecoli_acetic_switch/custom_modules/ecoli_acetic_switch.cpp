@@ -73,6 +73,7 @@ Cell_Definition bacteria_cell;
 
 void create_bacteria_cell ( void )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 
 	bacteria_cell = cell_defaults; 
 	
@@ -143,7 +144,7 @@ void create_cell_types( void )
 	
 	// housekeeping 
 	initialize_default_cell_definition();
-	cell_defaults.phenotype.secretion.sync_to_microenvironment( &microenvironment ); 
+	cell_defaults.phenotype.secretion.sync_to_microenvironment( microenvironment_i() ); 
 	
 	// turn the default cycle model to live, 
 	// so it's easier to turn off proliferation
@@ -170,7 +171,7 @@ void create_cell_types( void )
 void setup_microenvironment( void )
 {
 
-	if( default_microenvironment_options.simulate_2D == false )
+	if( microenvironment_i()->simulate_2D() == false )
 	{
 		std::cout << "WARNING: overriding from 3-D to 2-D" << std::endl;
 		default_microenvironment_options.simulate_2D = true;
@@ -255,9 +256,9 @@ void update_cell(PhysiCell::Cell* pCell, PhysiCell::Phenotype& phenotype, double
   std::string glucose_flux_id = FBA::exchange_flux_density_map[glucose_name];
   std::string acetate_flux_id = FBA::exchange_flux_density_map[acetate_name];
 
-  static int oxygen_idx = microenvironment.find_density_index( oxygen_name );
-  static int glucose_idx = microenvironment.find_density_index( glucose_name );
-  static int acetate_idx = microenvironment.find_density_index( acetate_name );
+  static int oxygen_idx = microenvironment_i()->find_density_index( oxygen_name );
+  static int glucose_idx = microenvironment_i()->find_density_index( glucose_name );
+  static int acetate_idx = microenvironment_i()->find_density_index( acetate_name );
 
   double oxygen_density = pCell->nearest_density_vector()[oxygen_idx];
   double glucose_density = pCell->nearest_density_vector()[glucose_idx]; // dived by voxel size?

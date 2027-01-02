@@ -53,12 +53,11 @@ void dFBAIntracellular::initialize_intracellular_from_pugixml(pugi::xml_node& no
         
 
 		string density_name = node_exchange.attribute( "substrate" ).value(); 
-        int density_index = microenvironment.find_density_index( density_name ); 
+        int density_index = BioFVM::microenvironment_i()->find_density_index( density_name ); 
         std::cout << "Parsing " << density_name << std::endl;
-        std::string actual_name = microenvironment.density_names[ density_index ]; 
 			
         // error check 
-        if( std::strcmp( density_name.c_str() , actual_name.c_str() ) != 0 )
+        if( density_index == -1 )
         {
             std::cout << "Error: attempted to set secretion/uptake/export for \"" 
                 << density_name << "\", which was not found in the microenvironment." << std::endl 

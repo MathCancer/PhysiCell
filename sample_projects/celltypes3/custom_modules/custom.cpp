@@ -66,6 +66,7 @@
 */
 
 #include "./custom.h"
+#include "../BioFVM/BioFVM_vector.h"
 
 void create_cell_types( void )
 {
@@ -143,20 +144,21 @@ void setup_microenvironment( void )
 	
 	// initialize BioFVM 
 	
-	initialize_microenvironment(); 	
+	microenvironment_i()->initialize();
 	
 	return; 
 }
 
 void setup_tissue( void )
 {
-	double Xmin = microenvironment.mesh.bounding_box[0]; 
-	double Ymin = microenvironment.mesh.bounding_box[1]; 
-	double Zmin = microenvironment.mesh.bounding_box[2]; 
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
+	double Xmin = microenvironment.get_mesh().bounding_box[0]; 
+	double Ymin = microenvironment.get_mesh().bounding_box[1]; 
+	double Zmin = microenvironment.get_mesh().bounding_box[2]; 
 
-	double Xmax = microenvironment.mesh.bounding_box[3]; 
-	double Ymax = microenvironment.mesh.bounding_box[4]; 
-	double Zmax = microenvironment.mesh.bounding_box[5]; 
+	double Xmax = microenvironment.get_mesh().bounding_box[3]; 
+	double Ymax = microenvironment.get_mesh().bounding_box[4]; 
+	double Zmax = microenvironment.get_mesh().bounding_box[5]; 
 	
 	double max_radius = parameters.doubles("max_distance_from_origin");
 	if( Xmax > max_radius )
@@ -174,7 +176,7 @@ void setup_tissue( void )
 	if( Zmin < -max_radius )
 	{ Zmin = -max_radius; }
 	
-	if( default_microenvironment_options.simulate_2D == true )
+	if( microenvironment.simulate_2D() == true )
 	{
 		Zmin = 0.0; 
 		Zmax = 0.0; 
@@ -319,6 +321,7 @@ std::vector<std::string> regular_colors( Cell* pCell )
 
 std::vector<std::string> pseudo_fluorescence( Cell* pCell )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	static int A_type = get_cell_definition( "A" ).type; 
 	static int B_type = get_cell_definition( "B" ).type; 
 	static int C_type = get_cell_definition( "C" ).type; 
@@ -481,6 +484,7 @@ void up_down_signal::display( void )
 
 void A_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	// housekeeping 
 	static Cell_Definition* pCD  = find_cell_definition("A");
 	static int nApoptosis = pCD->phenotype.death.find_death_model_index( "Apoptosis"); 
@@ -601,6 +605,7 @@ void A_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 
 void B_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	// housekeeping 
 	static Cell_Definition* pCD  = find_cell_definition("B");
 	static int nApoptosis = pCD->phenotype.death.find_death_model_index( "Apoptosis"); 
@@ -721,6 +726,7 @@ void B_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 
 void C_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 {
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	// housekeeping 
 	static Cell_Definition* pCD  = find_cell_definition("C");
 	static int nApoptosis = pCD->phenotype.death.find_death_model_index( "Apoptosis"); 
@@ -842,13 +848,13 @@ void C_phenotype( Cell* pCell, Phenotype& phenotype, double dt )
 }
 
 
-void SVG_plot_dark( std::string filename , Microenvironment& M, double z_slice , double time, std::vector<std::string> (*cell_coloring_function)(Cell*) )
+void SVG_plot_dark( std::string filename , Microenvironment_Interface& M, double z_slice , double time, std::vector<std::string> (*cell_coloring_function)(Cell*) )
 {
-	double X_lower = M.mesh.bounding_box[0];
-	double X_upper = M.mesh.bounding_box[3];
+	double X_lower = M.get_mesh().bounding_box[0];
+	double X_upper = M.get_mesh().bounding_box[3];
  
-	double Y_lower = M.mesh.bounding_box[1]; 
-	double Y_upper = M.mesh.bounding_box[4]; 
+	double Y_lower = M.get_mesh().bounding_box[1]; 
+	double Y_upper = M.get_mesh().bounding_box[4]; 
 
 	double plot_width = X_upper - X_lower; 
 	double plot_height = Y_upper - Y_lower; 
@@ -903,8 +909,8 @@ void SVG_plot_dark( std::string filename , Microenvironment& M, double z_slice ,
 	   
 	// prepare to do mesh-based plot (later)
 	
-	double dx_stroma = M.mesh.dx; 
-	double dy_stroma = M.mesh.dy; 
+	double dx_stroma = M.get_mesh().dx; 
+	double dy_stroma = M.get_mesh().dy; 
 	
 	os << "  <g id=\"ECM\">" << std::endl; 
   
@@ -980,28 +986,29 @@ void SVG_plot_dark( std::string filename , Microenvironment& M, double z_slice ,
 		Cell* pC = (*all_cells)[i]; // global_cell_list[i]; 
   
 		static std::vector<std::string> Colors; 
-		if( fabs( (pC->position)[2] - z_slice ) < pC->phenotype.geometry.radius )
+		const double cell_z = pC->position().get(2);
+		if( fabs( cell_z - z_slice ) < pC->phenotype.geometry.radius )
 		{
 			double r = pC->phenotype.geometry.radius ; 
 			double rn = pC->phenotype.geometry.nuclear_radius ; 
-			double z = fabs( (pC->position)[2] - z_slice) ; 
+			double z = fabs( cell_z - z_slice);
    
 			Colors = cell_coloring_function( pC ); 
 
-			os << "   <g id=\"cell" << pC->ID << "\">" << std::endl; 
+			os << "   <g id=\"cell" << pC->ID << "\">" << std::endl;
   
 			// figure out how much of the cell intersects with z = 0 
    
 			double plot_radius = sqrt( r*r - z*z ); 
 
-			Write_SVG_circle( os, (pC->position)[0]-X_lower, (pC->position)[1]-Y_lower, 
+			Write_SVG_circle( os, (pC->position())[0]-X_lower, (pC->position())[1]-Y_lower, 
 				plot_radius , 0.5, Colors[1], Colors[0] ); 
 
 			// plot the nucleus if it, too intersects z = 0;
 			if( fabs(z) < rn && PhysiCell_SVG_options.plot_nuclei == true )
 			{   
 				plot_radius = sqrt( rn*rn - z*z ); 
-			 	Write_SVG_circle( os, (pC->position)[0]-X_lower, (pC->position)[1]-Y_lower, 
+			 	Write_SVG_circle( os, (pC->position())[0]-X_lower, (pC->position())[1]-Y_lower, 
 					plot_radius, 0.5, Colors[3],Colors[2]); 
 			}					  
 			os << "   </g>" << std::endl;

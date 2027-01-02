@@ -73,7 +73,9 @@
 #include <omp.h>
 #include <fstream>
 
+#include "../BioFVM/BioFVM.h"
 #include "../core/PhysiCell.h"
+#include "../core/PhysiCell_main_core_implementation.h"
 #include "../modules/PhysiCell_standard_modules.h" 
 
 using namespace BioFVM;
@@ -117,6 +119,9 @@ std::vector<std::vector<double>> create_sphere(double cell_radius, double sphere
 
 int main( int argc, char* argv[] )
 {
+	// this program does not load a config file, which would otherwise install the core
+	CoreImplementation::set_instance( new MainCoreImplementation() );
+
 	if(argc<=1)
 	{
 		std::cout<<"you need to provide dt as an argument"<<std::endl;
@@ -149,7 +154,7 @@ int main( int argc, char* argv[] )
 	
 	
 	// create a microenvironment
-	BioFVM::Microenvironment microenvironment;
+	BioFVM::Microenvironment& microenvironment = BioFVM::microenvironment;
 	microenvironment.name="substrate scale";
 	// add a microenvironment for simulating substrates 	
 	microenvironment.set_density(0, "oxygen" , "mmHg" );
@@ -191,7 +196,6 @@ int main( int argc, char* argv[] )
 	for(int i=0;i<cell_positions.size();i++)
 	{
 		Cell* pCell = create_cell();
-		pCell->register_microenvironment(&microenvironment);
 		pCell->assign_position(tumor_center+ cell_positions[i]);
 		// pCell->functions.volume_update_function=empty_function;
 		// pCell->functions.update_phenotype=do_nothing;

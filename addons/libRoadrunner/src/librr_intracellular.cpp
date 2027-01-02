@@ -79,7 +79,7 @@ MappingFunction select_signal_setter(const std::string& name, const std::string&
         if (space_ind != std::string::npos)
         {
             std::string substrate_name = name.substr(space_ind + 1, std::string::npos);
-            int density_index = microenvironment.find_density_index(substrate_name);
+            int density_index = BioFVM::microenvironment_i()->find_density_index(substrate_name);
             if (density_index != -1)
             {
                 return [density_index, sbml_species](PhysiCell::Cell *pCell)
@@ -164,7 +164,7 @@ bool is_physicell_phenotype_token(const std::string& name)
         {
             return false;
         }
-        return microenvironment.find_density_index(name.substr(4, std::string::npos)) != -1;
+        return BioFVM::microenvironment_i()->find_density_index(name.substr(4, std::string::npos)) != -1;
     }
     else if (name[0] == 'c')
     {
@@ -268,7 +268,7 @@ MappingFunction select_phenotype_by_token_inputter(const std::string& name, cons
     {
         size_t pos = name.find("_");
         std::string substrate_name = name.substr(pos + 1, std::string::npos);
-        int substrate_index = microenvironment.find_density_index(substrate_name);
+        int substrate_index = BioFVM::microenvironment_i()->find_density_index(substrate_name);
 
         if (substrate_index == -1)
         {
@@ -410,7 +410,7 @@ MappingFunction select_phenotype_by_token_outputter(const std::string& name, con
     {
         size_t pos = name.find("_");
         std::string substrate_name = name.substr(pos + 1, std::string::npos);
-        int substrate_index = microenvironment.find_density_index(substrate_name);
+        int substrate_index = BioFVM::microenvironment_i()->find_density_index(substrate_name);
 
         if (substrate_index == -1)
         {

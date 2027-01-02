@@ -73,7 +73,9 @@
 #include <omp.h>
 #include <fstream>
 
+#include "../BioFVM/BioFVM.h"
 #include "../core/PhysiCell.h"
+#include "../core/PhysiCell_main_core_implementation.h"
 #include "../modules/PhysiCell_standard_modules.h" 
 using namespace BioFVM;
 using namespace PhysiCell;
@@ -86,6 +88,9 @@ void do_nothing(Cell* pCell, Phenotype& phenotype, double dt){}
 
 int main( int argc, char* argv[] )
 {
+	// this program does not load a config file, which would otherwise install the core
+	CoreImplementation::set_instance( new MainCoreImplementation() );
+
 	if(argc<=1)
 	{
 		std::cout<<"you need to provide dt as an argument"<<std::endl;
@@ -117,7 +122,7 @@ int main( int argc, char* argv[] )
 	dx=20; dy=20; dz=20;
 	
 	// create a microenvironment;
-	BioFVM::Microenvironment microenvironment;
+	BioFVM::Microenvironment& microenvironment = BioFVM::microenvironment;
 	microenvironment.name="substrate scale";
 	// add a microenvironment for simulating substrates 	
 	microenvironment.set_density(0, "oxygen" , "mmHg" );
@@ -162,7 +167,6 @@ int main( int argc, char* argv[] )
 	point2[0]= num2; point2[1]= num2; point2[2]= num2; 
 	
 	Cell* pCell1 = create_cell();
-	pCell1->register_microenvironment(&microenvironment);
 	pCell1->assign_position(point1);
 	pCell1->phenotype.cycle.data.current_phase_index = Q_index; 
 	/* NOTE: for this experiment, you need to disable volume update function 
@@ -171,7 +175,6 @@ int main( int argc, char* argv[] )
 	pCell1->set_total_volume(volume);
 	
 	Cell* pCell2 = create_cell();
-	 pCell2->register_microenvironment(&microenvironment);
 	pCell2->assign_position(point2);
 	pCell2->phenotype.cycle.data.current_phase_index = Q_index; 
 	//pCell2->functions.volume_update_function=do_nothing;
@@ -197,8 +200,11 @@ int main( int argc, char* argv[] )
 		
 	for(int i=0;i<10;i++)
 	{
-		pCell1->position += (dt/10.0)*pCell1->velocity; 
-		pCell2->position += (dt/10.0)*pCell2->velocity;
+		for( int d=0; d < pCell1->position().size(); d++ )
+		{
+			pCell1->position()[d] += (dt/10.0)*pCell1->velocity[d]; 
+			pCell2->position()[d] += (dt/10.0)*pCell2->velocity[d];
+		}
 		t+=dt/10.0;
 	}
 	std::cout<<"time: "<< t<<std::endl;
@@ -211,7 +217,7 @@ int main( int argc, char* argv[] )
 			
 			if( t > t_next_output_time - 0.5 * dt )
 			{
-				report_file<<t<<"\t"<<dist(pCell1->position,pCell2->position)<<"\n";
+				report_file<<t<<"\t"<<dist(pCell1->position(),pCell2->position())<<"\n";
 				t_next_output_time += t_output_interval; 
 			}
 			
@@ -219,7 +225,7 @@ int main( int argc, char* argv[] )
 			t += dt; 
 		}
 		report_file.close();
-		std::cout<<pCell1->position<<"  "<< pCell2->position<< ", distance: " <<dist(pCell1->position,pCell2->position)<<  std::endl;
+		std::cout<<pCell1->position()<<"  "<< pCell2->position()<< ", distance: " <<dist(pCell1->position(),pCell2->position())<<  std::endl;
 		
 		std::cout<<pCell1->get_total_volume()<<std::endl;
 		std::cout << "total number of agents: " << (*all_cells).size()<<std::endl << std::endl;

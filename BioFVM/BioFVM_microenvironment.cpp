@@ -53,6 +53,9 @@
 #include <cmath>
 
 #include "BioFVM_basic_agent.h"
+#include "../modules/PhysiCell_settings.h"
+#include "../core/PhysiCell_cell.h"
+#include "../core_interface/PhysiCell_core_implementation.h"
 
 namespace BioFVM{
 
@@ -246,13 +249,13 @@ void Microenvironment::set_substrate_dirichlet_activation( int index, std::vecto
 }
 
 
-bool Microenvironment::get_substrate_dirichlet_activation( int substrate_index )
+bool Microenvironment::get_substrate_dirichlet_activation( int substrate_index ) const
 {
 	return dirichlet_activation_vector[substrate_index]; 
 }
 
 // TODO? fix confusing swapped usage of args
-double Microenvironment::get_substrate_dirichlet_value( int substrate_index, int index )
+double Microenvironment::get_substrate_dirichlet_value( int substrate_index, int index ) const
 { 
 	return dirichlet_value_vectors[index][substrate_index];
 }  
@@ -265,7 +268,7 @@ void Microenvironment::set_substrate_dirichlet_activation( int substrate_index ,
 	return; 
 }
 
-bool Microenvironment::get_substrate_dirichlet_activation( int substrate_index, int index )
+bool Microenvironment::get_substrate_dirichlet_activation( int substrate_index, int index ) const
 { return dirichlet_activation_vectors[index][substrate_index]; }
 
 
@@ -479,14 +482,14 @@ void Microenvironment::add_density( void )
 	return add_density( "unnamed" , "none" );
 }
 
-void Microenvironment::add_density( std::string name , std::string units )
+void Microenvironment::add_density( const std::string& name , const std::string& units )
 {
 	// fix in PhysiCell preview November 2017 
 	// default_microenvironment_options.use_oxygen_as_first_field = false; 
 	return add_density( name , units , 0.0 , 0.0 );
 }
 
-void Microenvironment::add_density( std::string name , std::string units, double diffusion_constant, double decay_rate )
+void Microenvironment::add_density( const std::string& name , const std::string& units, double diffusion_constant, double decay_rate )
 {
 	// check if density exist
 	if ( find_density_index( name ) != -1 )
@@ -560,7 +563,7 @@ void Microenvironment::add_density( std::string name , std::string units, double
 	return; 
 }
 
-int Microenvironment::find_density_index( std::string name )
+int Microenvironment::find_density_index( const std::string& name ) const
 {
 	for( unsigned int i=0; i < density_names.size() ; i++ )
 	{
@@ -570,7 +573,7 @@ int Microenvironment::find_density_index( std::string name )
 	return -1; 
 }
 
-void Microenvironment::set_density( int index , std::string name , std::string units )
+void Microenvironment::set_density( int index , const std::string& name , const std::string& units )
 {
 	// fix in PhysiCell preview November 2017 
 	if( index == 0 )
@@ -581,7 +584,7 @@ void Microenvironment::set_density( int index , std::string name , std::string u
 	return; 
 }
 
-void Microenvironment::set_density( int index , std::string name , std::string units , double diffusion_constant , double decay_rate )
+void Microenvironment::set_density( int index , const std::string& name , const std::string& units , double diffusion_constant , double decay_rate )
 {
 	// fix in PhysiCell preview November 2017 
 	if( index == 0 )
@@ -595,29 +598,30 @@ void Microenvironment::set_density( int index , std::string name , std::string u
 	return; 
 }
 
-int Microenvironment::voxel_index( int i, int j, int k )
+int Microenvironment::voxel_index( int i, int j, int k ) const
 { return mesh.voxel_index(i,j,k) ; }
 
-std::vector<unsigned int> Microenvironment::cartesian_indices( int n )
+std::vector<unsigned int> Microenvironment::cartesian_indices( int n ) const
 { return mesh.cartesian_indices( n ); }
 
-int Microenvironment::nearest_voxel_index( std::vector<double>& position )
+int Microenvironment::nearest_voxel_index( const std::vector<double>& position ) const
 { return mesh.nearest_voxel_index( position ); }
 
 Voxel& Microenvironment::voxels( int voxel_index )
 { return mesh.voxels[voxel_index]; }
 
-std::vector<unsigned int> Microenvironment::nearest_cartesian_indices( std::vector<double>& position )
+std::vector<unsigned int> Microenvironment::nearest_cartesian_indices( const std::vector<double>& position ) const
 { return mesh.nearest_cartesian_indices( position ); }
+
  
-Voxel& Microenvironment::nearest_voxel( std::vector<double>& position )
+Voxel& Microenvironment::nearest_voxel( const std::vector<double>& position )
 { return mesh.nearest_voxel( position ); }
 
-std::vector<double>& Microenvironment::nearest_density_vector( std::vector<double>& position )
-{ return (*p_density_vectors)[ mesh.nearest_voxel_index( position ) ]; }
+double* Microenvironment::nearest_density_vector( const std::vector<double>& position )
+{ return (*p_density_vectors)[ mesh.nearest_voxel_index( position ) ].data(); }
 
-std::vector<double>& Microenvironment::nearest_density_vector( int voxel_index )
-{ return (*p_density_vectors)[ voxel_index ]; }
+double* Microenvironment::nearest_density_vector( int voxel_index )
+{ return (*p_density_vectors)[ voxel_index ].data(); }
 
 std::vector<double>& Microenvironment::operator()( int i, int j, int k )
 { return (*p_density_vectors)[ voxel_index(i,j,k) ]; }
@@ -628,14 +632,14 @@ std::vector<double>& Microenvironment::operator()( int i, int j )
 std::vector<double>& Microenvironment::operator()( int n )
 { return (*p_density_vectors)[ n ]; }
 
-std::vector<double>& Microenvironment::density_vector( int i, int j, int k )
-{ return (*p_density_vectors)[ voxel_index(i,j,k) ]; }
+double* Microenvironment::density_vector( int i, int j, int k )
+{ return (*p_density_vectors)[ voxel_index(i,j,k) ].data(); }
 
-std::vector<double>& Microenvironment::density_vector( int i, int j )
-{ return (*p_density_vectors)[ voxel_index(i,j,0) ]; }
+double* Microenvironment::density_vector( int i, int j )
+{ return (*p_density_vectors)[ voxel_index(i,j,0) ].data(); }
 
-std::vector<double>& Microenvironment::density_vector( int n )
-{ return (*p_density_vectors)[ n ]; }
+double* Microenvironment::density_vector( int n )
+{ return (*p_density_vectors)[ n ].data(); }
 
 void Microenvironment::simulate_diffusion_decay( double dt )
 {
@@ -663,7 +667,7 @@ void Microenvironment::auto_choose_diffusion_decay_solver( void )
 
 }
  
-void Microenvironment::display_information( std::ostream& os )
+void Microenvironment::display_information( std::ostream& os ) const
 {
 	os << std::endl << "Microenvironment summary: " << name << ": " << std::endl; 
 	mesh.display_information( os ); 
@@ -693,13 +697,13 @@ void Microenvironment::display_information( std::ostream& os )
 	return; 
 }
 	
-unsigned int Microenvironment::number_of_densities( void )
+unsigned int Microenvironment::number_of_densities( void ) const
 { return (*p_density_vectors)[0].size(); }
 
-unsigned int Microenvironment::number_of_voxels( void )
+unsigned int Microenvironment::number_of_voxels( void ) const
 { return mesh.voxels.size(); }
 
-unsigned int Microenvironment::number_of_voxel_faces( void )
+unsigned int Microenvironment::number_of_voxel_faces( void ) const
 { return mesh.voxel_faces.size(); } 
 
 void Microenvironment::write_to_matlab( std::string filename )
@@ -760,20 +764,17 @@ void Microenvironment::simulate_bulk_sources_and_sinks( double dt )
 	return; 
 }
 
-void Microenvironment::simulate_cell_sources_and_sinks( std::vector<Basic_Agent*>& basic_agent_list , double dt )
+void Microenvironment::simulate_secretion_and_uptake( double dt )
 {
+	auto* cells = PhysiCell::CoreImplementation::get_instance()->get_all_cells();
 	#pragma omp parallel for
-	for( long long i=0 ; i < basic_agent_list.size() ; i++ )
-	{		
-		basic_agent_list[i]->simulate_secretion_and_uptake( this , dt ); 
+	for( long long i = 0; i < cells->size(); i++ )
+	{
+		// agents of this microenvironment are always created as Basic_Agent 
+		static_cast<Basic_Agent*>( (*cells)[i]->get_core_entity() )->simulate_secretion_and_uptake( dt );
 	}
-	
-	return; 
-}
 
-void Microenvironment::simulate_cell_sources_and_sinks( double dt )
-{
-	simulate_cell_sources_and_sinks(all_basic_agents, dt);
+	return;
 }
 
 void Microenvironment::update_rates( void )
@@ -833,7 +834,7 @@ std::vector<gradient>& Microenvironment::gradient_vector(int n )
 	return gradient_vectors[n];
 }
 	
-std::vector<gradient>& Microenvironment::nearest_gradient_vector( std::vector<double>& position )
+std::vector<gradient>& Microenvironment::nearest_gradient_vector( const std::vector<double>& position )
 {
 	int n = nearest_voxel_index( position );
 	if( gradient_vector_computed[n] == false )
@@ -1206,24 +1207,12 @@ void set_microenvironment_initial_condition( void )
 {
 	if (default_microenvironment_options.initial_condition_from_file_enabled)
 	{
-		if (default_microenvironment_options.initial_condition_file_type=="matlab")
-		{
-			load_initial_conditions_from_matlab(default_microenvironment_options.initial_condition_file);
-		}
-		else if (default_microenvironment_options.initial_condition_file_type=="csv" || default_microenvironment_options.initial_condition_file_type=="CSV")
-		{
-			load_initial_conditions_from_csv(default_microenvironment_options.initial_condition_file);
-		}
-		else // eventually can add other file types
-		{
-			std::cout << "ERROR : Load BioFVM initial conditions from " << default_microenvironment_options.initial_condition_file_type << " not yet supported." << std::endl;
-			exit(-1);
-		}
+		load_initial_conditions_from_file(microenvironment);
 	}
 	else // do what was done before
 	{
 		for (unsigned int n = 0; n < microenvironment.number_of_voxels(); n++)
-		{ microenvironment.density_vector(n) = default_microenvironment_options.initial_condition_vector; }
+		{ microenvironment(n) = default_microenvironment_options.initial_condition_vector; }
 	}
 
 	// now, figure out which sides have BCs (for at least one substrate): 
@@ -1399,7 +1388,24 @@ void set_microenvironment_initial_condition( void )
 	return;
 }
 
-void load_initial_conditions_from_matlab(std::string filename)
+void load_initial_conditions_from_file(Microenvironment_Interface& m)
+{
+	if (default_microenvironment_options.initial_condition_file_type=="matlab")
+	{
+		load_initial_conditions_from_matlab(default_microenvironment_options.initial_condition_file, m);
+	}
+	else if (default_microenvironment_options.initial_condition_file_type=="csv" || default_microenvironment_options.initial_condition_file_type=="CSV")
+	{
+		load_initial_conditions_from_csv(default_microenvironment_options.initial_condition_file, m);
+	}
+	else // eventually can add other file types
+	{
+		std::cout << "ERROR : Load BioFVM initial conditions from " << default_microenvironment_options.initial_condition_file_type << " not yet supported." << std::endl;
+		exit(-1);
+	}
+}
+
+void load_initial_conditions_from_matlab(std::string filename, Microenvironment_Interface& m)
 {
 	// The .mat file needs to contain exactly one matrix where each row corresponds to a single voxel.
 	// Each row is a vector of values as follows: [x coord, y coord, z coord, substrate id 0 value, substrate id 1 value, ...]
@@ -1408,18 +1414,18 @@ void load_initial_conditions_from_matlab(std::string filename)
 	std::vector< std::vector<double> > M = read_matlab( filename );
 	int num_mat_voxels = M.size();
 	int num_mat_features = M[1].size();
-	if (num_mat_voxels != microenvironment.number_of_voxels())
+	if (num_mat_voxels != m.number_of_voxels())
 	{
 		std::cout << "ERROR : Wrong number of voxels supplied in the .mat file specifying BioFVM initial conditions." << std::endl
-				  << "\tExpected: " << microenvironment.number_of_voxels() << std::endl
+				  << "\tExpected: " << m.number_of_voxels() << std::endl
 				  << "\tFound: " << num_mat_voxels << std::endl
 				  << "\tRemember, save your matrix as a #voxels x (3 + #densities) matrix." << std::endl;
 		exit(-1);
 	}
-	if (num_mat_features != (microenvironment.number_of_densities() + 3))
+	if (num_mat_features != (m.number_of_densities() + 3))
 	{
 		std::cout << "ERROR : Wrong number of density values supplied in the .mat file specifying BioFVM initial conditions." << std::endl
-				  << "\tExpected: " << microenvironment.number_of_densities() << std::endl
+				  << "\tExpected: " << m.number_of_densities() << std::endl
 				  << "\tFound: " << num_mat_features - 3 << std::endl
 				  << "\tRemember, save your matrix as a #voxels x (3 + #densities) matrix." << std::endl;
 		exit(-1);
@@ -1430,10 +1436,10 @@ void load_initial_conditions_from_matlab(std::string filename)
 	for (unsigned int i = 0; i < num_mat_voxels; i++)
 	{
 		position = {M[i][0], M[i][1], M[i][2]};
-		voxel_ind = microenvironment.mesh.nearest_voxel_index(position);
-		for (unsigned int ci = 0; ci < microenvironment.number_of_densities(); ci++)
+		voxel_ind = m.get_mesh().nearest_voxel_index(position);
+		for (unsigned int ci = 0; ci < m.number_of_densities(); ci++)
 		{
-			microenvironment.density_vector(voxel_ind)[ci] = M[i][ci+3];
+			m.density_vector(voxel_ind)[ci] = M[i][ci+3];
 		}
 		for (unsigned int j = 0; j < i; j++)
 		{
@@ -1450,7 +1456,7 @@ void load_initial_conditions_from_matlab(std::string filename)
 	return;
 }
 
-void load_initial_conditions_from_csv(std::string filename)
+void load_initial_conditions_from_csv(std::string filename, Microenvironment_Interface& m)
 {
 	// The .csv file needs to contain one row per voxel.
 	// Each row is a vector of values as follows: [x coord, y coord, z coord, substrate id 0 value, substrate id 1 value, ...]
@@ -1491,14 +1497,14 @@ void load_initial_conditions_from_csv(std::string filename)
 		}
 		for (int i = 3; i<column_names.size(); i++) // skip x,y,z by starting at 3, not 0
 		{
-			int substrate_index = microenvironment.find_density_index(column_names[i]);
+			int substrate_index = m.find_density_index(column_names[i]);
 			if (substrate_index == -1)
 			{
 				std::cout << "ERROR: Substrate " << column_names[i] << " not found in the BioFVM microenvironment. Exiting now." << std::endl;
 				file.close();
 				exit(-1);
 			}
-			substrate_indices.push_back(microenvironment.find_density_index(column_names[i]));
+			substrate_indices.push_back(m.find_density_index(column_names[i]));
 		}
 		header_provided = true;
 	}
@@ -1526,13 +1532,13 @@ void load_initial_conditions_from_csv(std::string filename)
 	while (std::getline(file, line))
 	{
 		trim_cr(line);
-		get_row_from_substrate_initial_condition_csv(voxel_set, line, substrate_indices, header_provided);
+		get_row_from_substrate_initial_condition_csv(voxel_set, line, substrate_indices, header_provided, m);
 	}
 	
-	if (voxel_set.size() != microenvironment.number_of_voxels())
+	if (voxel_set.size() != m.number_of_voxels())
 	{
 		std::cout << "ERROR : Wrong number of voxels supplied in the .csv file specifying BioFVM initial conditions." << std::endl
-				  << "\tExpected: " << microenvironment.number_of_voxels() << std::endl
+				  << "\tExpected: " << m.number_of_voxels() << std::endl
 				  << "\tFound: " << voxel_set.size() << std::endl
 				  << "\tRemember, your table should have dimensions #voxels x (3 + #densities)." << std::endl;
 		exit(-1);
@@ -1543,16 +1549,16 @@ void load_initial_conditions_from_csv(std::string filename)
 	return;
 }
 
-void get_row_from_substrate_initial_condition_csv(std::vector<int> &voxel_set, const std::string line, const std::vector<int> substrate_indices, const bool header_provided)
+void get_row_from_substrate_initial_condition_csv(std::vector<int> &voxel_set, const std::string line, const std::vector<int> substrate_indices, const bool header_provided, Microenvironment_Interface& m)
 {
 	static bool warning_issued = false;
 	std::vector<double> data;
 	csv_to_vector(line.c_str(), data);
 
-	if (!(warning_issued) && !(header_provided) && (data.size() != (microenvironment.number_of_densities() + 3)))
+	if (!(warning_issued) && !(header_provided) && (data.size() != (m.number_of_densities() + 3)))
 	{
 		std::cout << "WARNING: Wrong number of density values supplied in the .csv file specifying BioFVM initial conditions." << std::endl
-				  << "\tExpected: " << microenvironment.number_of_voxels() << std::endl
+				  << "\tExpected: " << m.number_of_voxels() << std::endl
 				  << "\tFound: " << data.size() - 3 << std::endl
 				  << "\tRemember, save your csv with columns as: x, y, z, substrate_0, substrate_1,...." << std::endl
 				  << "\tThis could also be resolved by including a header row \"x,y,z,[substrate_i0,substrate_i1]\"" << std::endl;
@@ -1560,10 +1566,10 @@ void get_row_from_substrate_initial_condition_csv(std::vector<int> &voxel_set, c
 	}
 
 	std::vector<double> position = {data[0], data[1], data[2]};
-	int voxel_ind = microenvironment.mesh.nearest_voxel_index(position);
+	int voxel_ind = m.get_mesh().nearest_voxel_index(position);
 	for (unsigned int ci = 0; ci < substrate_indices.size(); ci++) // column index, counting from the first substrate (or just the index of the vector substrate_indices)
 	{
-		microenvironment.density_vector(voxel_ind)[substrate_indices[ci]] = data[ci + 3];
+		m.density_vector(voxel_ind)[substrate_indices[ci]] = data[ci + 3];
 	}
 	for (unsigned int j = 0; j < voxel_set.size(); j++)
 	{
@@ -1576,4 +1582,47 @@ void get_row_from_substrate_initial_condition_csv(std::vector<int> &voxel_set, c
 	}
 	voxel_set.push_back(voxel_ind);
 }
+
+// ============================================================================
+// Interface implementation methods
+// ============================================================================
+
+// Mesh access
+// Metadata access
+// Configuration query methods
+bool Microenvironment::simulate_2D() const
+{
+	return default_microenvironment_options.simulate_2D;
+}
+
+bool Microenvironment::calculate_gradients() const
+{
+	return default_microenvironment_options.calculate_gradients;
+}
+
+bool Microenvironment::setup_microenvironment_from_XML(const std::string& filename)
+{
+	pugi::xml_document doc;
+	pugi::xml_parse_result result = doc.load_file(filename.c_str());
+	if (!result)
+	{
+		std::cerr << "Error: Could not load XML file " << filename << ": " << result.description() << std::endl;
+		return false;
+	}
+	pugi::xml_node root_node = doc.child("PhysiCell_settings");
+	
+	return PhysiCell::setup_microenvironment_from_XML(root_node);
+}
+
+void Microenvironment::initialize()
+{
+	initialize_microenvironment();
+}
+
+Microenvironment_Interface* microenvironment_i()
+{
+	PhysiCell::CoreImplementation* core = PhysiCell::CoreImplementation::get_instance();
+	return core ? core->get_microenvironment() : nullptr;
+}
+
 };

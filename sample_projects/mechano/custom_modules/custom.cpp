@@ -83,7 +83,7 @@ void create_cell_types( void )
 	*/ 
 	
 	initialize_default_cell_definition(); 
-	cell_defaults.phenotype.secretion.sync_to_microenvironment( &microenvironment ); 
+	cell_defaults.phenotype.secretion.sync_to_microenvironment( microenvironment_i() ); 
 	
 	cell_defaults.functions.volume_update_function = standard_volume_update_function;
 	cell_defaults.functions.update_velocity = standard_update_cell_velocity;
@@ -177,22 +177,23 @@ void setup_microenvironment( void )
 	
 	// initialize BioFVM 
 	
-	initialize_microenvironment(); 	
+	microenvironment_i()->initialize();
 	
 	return; 
 }
 
 void setup_tissue( void )
 {
-	double Xmin = microenvironment.mesh.bounding_box[0]; 
-	double Ymin = microenvironment.mesh.bounding_box[1]; 
-	double Zmin = microenvironment.mesh.bounding_box[2]; 
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
+	double Xmin = microenvironment.get_mesh().bounding_box[0]; 
+	double Ymin = microenvironment.get_mesh().bounding_box[1]; 
+	double Zmin = microenvironment.get_mesh().bounding_box[2]; 
 
-	double Xmax = microenvironment.mesh.bounding_box[3]; 
-	double Ymax = microenvironment.mesh.bounding_box[4]; 
-	double Zmax = microenvironment.mesh.bounding_box[5]; 
+	double Xmax = microenvironment.get_mesh().bounding_box[3]; 
+	double Ymax = microenvironment.get_mesh().bounding_box[4]; 
+	double Zmax = microenvironment.get_mesh().bounding_box[5]; 
 	
-	if( default_microenvironment_options.simulate_2D == true )
+	if( microenvironment.simulate_2D() == true )
 	{
 		Zmin = 0.0; 
 		Zmax = 0.0; 
@@ -229,7 +230,7 @@ void setup_tissue( void )
 	for( int n=0; n < (*all_cells).size() ; n++ )
 	{
 		Cell* pC = (*all_cells)[n]; 
-		if( fabs( pC->position[0]) > 450 )
+		if( fabs( pC->position()[0]) > 450 )
 		{ set_single_behavior( pC, "is movable" , 0); }
 
 	}

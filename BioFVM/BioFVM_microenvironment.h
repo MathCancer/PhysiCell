@@ -53,6 +53,7 @@
 #include "BioFVM_mesh.h"
 #include "BioFVM_agent_container.h"
 #include "BioFVM_MultiCellDS.h"
+#include "BioFVM_microenvironment_interface.h"
 
 namespace BioFVM{
 
@@ -63,7 +64,7 @@ typedef std::vector<double> gradient;
 
 class Basic_Agent; 
 
-class Microenvironment
+class Microenvironment final : public Microenvironment_Interface
 {
  private:
 	friend std::ostream& operator<<(std::ostream& os, const Microenvironment& S);  
@@ -138,7 +139,7 @@ class Microenvironment
 	
 	/*! The mesh for the diffusing quantities */ 
 	Cartesian_Mesh mesh;
-	Agent_Container * agent_container;	
+	Agent_Container * agent_container;
 	std::string spatial_units; 
 	std::string time_units; 
 	std::string name; 
@@ -154,7 +155,7 @@ class Microenvironment
 	std::vector< std::vector<double> > supply_target_densities_times_supply_rates; 
 	std::vector< std::vector<double> > supply_rates; 
 	std::vector< std::vector<double> > uptake_rates; 
-	void update_rates( void ); 
+	void update_rates( void );
 	
 	Microenvironment(); 
 	Microenvironment(std::string name);
@@ -166,9 +167,9 @@ class Microenvironment
 		
 	/*! functions to simplify size queries */ 
 	
-	unsigned int number_of_densities( void ); 
-	unsigned int number_of_voxels( void ); 
-	unsigned int number_of_voxel_faces( void ); 
+	unsigned int number_of_densities( void ) const override; 
+	unsigned int number_of_voxels( void ) const override; 
+	unsigned int number_of_voxel_faces( void ) const; 
 
  	
 	void auto_choose_diffusion_decay_solver( void ); 
@@ -183,23 +184,23 @@ class Microenvironment
 
 	void resize_densities( int new_size );  
 	void add_density( void ); 
-	void add_density( std::string name , std::string units );
-	void add_density( std::string name , std::string units, double diffusion_constant, double decay_rate ); 
+	void add_density( const std::string& name , const std::string& units );
+	void add_density( const std::string& name , const std::string& units, double diffusion_constant, double decay_rate ); 
 
-	void set_density( int index , std::string name , std::string units ); 
-	void set_density( int index , std::string name , std::string units , double diffusion_constant , double decay_rate ); 
+	void set_density( int index , const std::string& name , const std::string& units ); 
+	void set_density( int index , const std::string& name , const std::string& units , double diffusion_constant , double decay_rate ); 
 
-	int find_density_index( std::string name ); 
+	int find_density_index( const std::string& name ) const override;
 	
-	int voxel_index( int i, int j, int k ); 
-	std::vector<unsigned int> cartesian_indices( int n ); 
+	int voxel_index( int i, int j, int k ) const; 
+	std::vector<unsigned int> cartesian_indices( int n ) const; 
 	
-	int nearest_voxel_index( std::vector<double>& position ); 
-	std::vector<unsigned int> nearest_cartesian_indices( std::vector<double>& position ); 
-	Voxel& nearest_voxel( std::vector<double>& position ); 
+	int nearest_voxel_index( const std::vector<double>& position ) const; 
+	std::vector<unsigned int> nearest_cartesian_indices( const std::vector<double>& position ) const; 
+	Voxel& nearest_voxel( const std::vector<double>& position ); 
 	Voxel& voxels( int voxel_index );
-	std::vector<double>& nearest_density_vector( std::vector<double>& position );  
-	std::vector<double>& nearest_density_vector( int voxel_index );  
+	double* nearest_density_vector( const std::vector<double>& position );  
+	double* nearest_density_vector( int voxel_index );  
 
 	/*! access the density vector at  [ X(i),Y(j),Z(k) ] */
 	std::vector<double>& operator()( int i, int j, int k ); 
@@ -212,31 +213,29 @@ class Microenvironment
 	std::vector<gradient>& gradient_vector(int i, int j ); 
 	std::vector<gradient>& gradient_vector(int n );  
 	
-	std::vector<gradient>& nearest_gradient_vector( std::vector<double>& position ); 
-
-	void compute_all_gradient_vectors( void ); 
+	std::vector<gradient>& nearest_gradient_vector( const std::vector<double>& position );
+	void compute_all_gradient_vectors( void ) override; 
 	void compute_gradient_vector( int n );  
 	void reset_all_gradient_vectors( void ); 
 	
 	/*! access the density vector at  [ X(i),Y(j),Z(k) ] */
-	std::vector<double>& density_vector( int i, int j, int k ); 
+	double* density_vector( int i, int j, int k ); 
 	/*! access the density vector at  [ X(i),Y(j),0 ]  -- helpful for 2-D problems */
-	std::vector<double>& density_vector( int i, int j ); 
+	double* density_vector( int i, int j ); 
 	/*! access the density vector at [x,y,z](n) */
-	std::vector<double>& density_vector( int n ); 
+	double* density_vector( int n ) override; 
 
 	/*! advance the diffusion-decay solver by dt time */
-	void simulate_diffusion_decay( double dt ); 
+	void simulate_diffusion_decay( double dt ) override; 
 	
 	/*! advance the source/sink solver by dt time */
 	void simulate_bulk_sources_and_sinks( double dt ); 
 	
 	// use the supplied list of cells
-	void simulate_cell_sources_and_sinks( std::vector<Basic_Agent*>& basic_agent_list , double dt ); 
 	// use the global list of cells 
-	void simulate_cell_sources_and_sinks( double dt ); 
+	void simulate_secretion_and_uptake( double dt ) override;
 	
-	void display_information( std::ostream& os ); 
+	void display_information( std::ostream& os ) const; 
 	
 	void add_dirichlet_node( int voxel_index, std::vector<double>& value ); 
 	void update_dirichlet_node( int voxel_index , std::vector<double>& new_value ); 
@@ -245,16 +244,16 @@ class Microenvironment
 	void apply_dirichlet_conditions( void ); 
 
 	// set for ALL Dirichlet nodes -- 1.7.0
-	void set_substrate_dirichlet_activation( int substrate_index , bool new_value );  
+	void set_substrate_dirichlet_activation( int substrate_index , bool new_value ) override;  
 	// not quite as relevant as it used to be ?? -- 1.7.0 
-	bool get_substrate_dirichlet_activation( int substrate_index );   
+	bool get_substrate_dirichlet_activation( int substrate_index ) const override;   
 	
 	// new functions for finer-grained control of Dirichlet conditions -- 1.7.0
 	void set_substrate_dirichlet_activation( int substrate_index , int index, bool new_value );  
 	void set_substrate_dirichlet_activation( int index, std::vector<bool>& new_value ); 
-	bool get_substrate_dirichlet_activation( int substrate_index, int index );  
+	bool get_substrate_dirichlet_activation( int substrate_index, int index ) const;  
 
-    double get_substrate_dirichlet_value( int substrate_index, int index );
+    double get_substrate_dirichlet_value( int substrate_index, int index ) const;
 	
 	bool& is_dirichlet_node( int voxel_index ); 
 
@@ -267,13 +266,33 @@ class Microenvironment
 	
 	friend void diffusion_decay_explicit_uniform_rates( Microenvironment& M, double dt );
 	
-	void write_to_matlab( std::string filename );
+	void write_to_matlab( std::string filename ) override;
 	void write_mesh_to_matlab( std::string filename ); // not yet written 
 	void write_densities_to_matlab( std::string filename ); // not yet written 
 	
 	void write_to_xml( std::string xml_filename , std::string data_filename ); // not yet written
 	void read_from_matlab( std::string filename ); // not yet written 
 	void read_from_xml( std::string filename ); // not yet written 
+	
+	// Interface methods for accessing properties
+	const std::string& get_time_units() const override { return time_units; }
+	const std::string& get_spatial_units() const override { return spatial_units; }
+	const std::string& get_name() const override { return name; }
+	
+	const Cartesian_Mesh& get_mesh() const override { return mesh; }
+	
+	Agent_Container* get_agent_container() override { return agent_container; }
+	void set_agent_container(Agent_Container* container) override { agent_container = container; }
+	
+	const std::vector<std::string>& get_density_names() const override { return density_names; }
+	const std::vector<std::string>& get_density_units() const override { return density_units; }
+	const double* get_diffusion_coefficients() const override { return diffusion_coefficients.data(); }
+	const double* get_decay_rates() const override { return decay_rates.data(); }
+	
+	bool simulate_2D() const override;
+	bool calculate_gradients() const override;
+	bool setup_microenvironment_from_XML( const std::string& filename ) override;
+	void initialize() override; 
 };
 
 extern void diffusion_decay_solver__constant_coefficients_explicit( Microenvironment& S, double dt ); 
@@ -365,9 +384,12 @@ extern Microenvironment microenvironment;
 void initialize_microenvironment( void );
 void set_microenvironment_initial_condition( void );
 
-void load_initial_conditions_from_matlab( std::string filename );
-void load_initial_conditions_from_csv( std::string filename );
-void get_row_from_substrate_initial_condition_csv(std::vector<int> &voxel_set, const std::string line, const std::vector<int> substrate_indices, const bool header_provided);
+// load the initial condition file set in default_microenvironment_options
+void load_initial_conditions_from_file( Microenvironment_Interface& m );
+
+void load_initial_conditions_from_matlab( std::string filename, Microenvironment_Interface& m = microenvironment );
+void load_initial_conditions_from_csv( std::string filename, Microenvironment_Interface& m = microenvironment );
+void get_row_from_substrate_initial_condition_csv(std::vector<int> &voxel_set, const std::string line, const std::vector<int> substrate_indices, const bool header_provided, Microenvironment_Interface& m = microenvironment);
 };
 
 #endif

@@ -69,7 +69,10 @@
 #include "PhysiCell_cell_container.h"
 #include "PhysiCell_utilities.h"
 #include "PhysiCell_constants.h"
-#include "../BioFVM/BioFVM_vector.h" 
+#include "PhysiCell_rules.h"
+#include "../BioFVM/BioFVM_basic_agent.h"
+#include "../BioFVM/BioFVM_vector.h"
+#include "../core_interface/PhysiCell_core_implementation.h"
 
 #ifdef ADDON_PHYSIBOSS
 #include "../addons/PhysiBoSS/src/maboss_intracellular.h"
@@ -132,8 +135,8 @@ Cell_Definition::Cell_Definition()
 {
 	// set the microenvironment pointer 
 	pMicroenvironment = NULL;
-	if( BioFVM::get_default_microenvironment() != NULL )
-	{ pMicroenvironment = BioFVM::get_default_microenvironment(); }
+	if( BioFVM::microenvironment_i() != NULL )
+	{ pMicroenvironment = BioFVM::microenvironment_i(); }
 
 //	extern std::unordered_map<std::string,int> cell_definition_indices_by_name; 
 //	int number_of_cell_defs = cell_definition_indices_by_name.size(); 
@@ -237,6 +240,18 @@ Cell_Definition& Cell_Definition::operator=( const Cell_Definition& cd )
 	// cell_definitions_by_index.push_back( this ); 
 	
 	return *this; 
+}
+
+void Cell_Definition::sync_to_microenvironment( Microenvironment_Interface* pNew_Microenvironment )
+{
+	pMicroenvironment = pNew_Microenvironment; 
+	
+	phenotype.sync_to_microenvironment( pNew_Microenvironment ); 
+	
+	phenotype.mechanics.sync_to_cell_definitions();
+	phenotype.motility.sync_to_current_microenvironment();
+
+	return; 
 }
 
 Cell_Definition cell_defaults; 
@@ -362,7 +377,7 @@ void Cell::advance_bundled_phenotype_functions( double dt_ )
 		// The following line is needed in every volume 
 		// regulation method (it sets BioFVM total_volume)
 		
-		set_total_volume( phenotype.volume.total ); 
+		set_total_volume( phenotype.volume.total );
 	}
 	
 	// update geometry
@@ -413,7 +428,12 @@ void Cell::advance_bundled_phenotype_functions( double dt_ )
 }
 
 Cell::Cell()
+	: CoreEntityPIMPL(CoreImplementation::get_instance()->create_core_entity())
 {
+	// give the cell a unique ID 
+	ID = take_next_basic_agent_ID(); 
+	index = -1; // create_cell() sets it when adding the cell to all_cells 
+
 	// use the cell defaults; 
 	
 	type = cell_defaults.type; 
@@ -423,11 +443,15 @@ Cell::Cell()
 	parameters = cell_defaults.parameters; 
 	functions = cell_defaults.functions; 
 	
-	phenotype = cell_defaults.phenotype; 
-	
+	phenotype.secretion.sync_to_cell( this ); 
 	phenotype.molecular.sync_to_cell( this ); 
 	
+	phenotype = cell_defaults.phenotype; 
+	
 	// cell state should be fine by the default constructor 
+	
+	velocity.assign( 3 , 0.0 ); 
+	previous_velocity.assign( 3 , 0.0 ); 
 	
 	current_mechanics_voxel_index=-1;
 	
@@ -440,7 +464,7 @@ Cell::Cell()
 	assign_orientation();
 	container = NULL;
 	
-	set_total_volume( phenotype.volume.total ); 
+	set_total_volume( phenotype.volume.total );
 	
 	return; 
 }
@@ -455,7 +479,7 @@ Cell::~Cell()
 	if( result != std::end(*all_cells) )
 	{
 		std::cout << "Warning: Cell was never removed from data structure " << std::endl ; 
-		std::cout << "I am of type " << this->type << " at " << this->position << std::endl; 
+		std::cout << "I am of type " << this->type << " at " << this->position() << std::endl; 
 
 		int temp_index = -1; 
 		bool found = false; 
@@ -485,7 +509,7 @@ Cell::~Cell()
 			// alternative: copy last element to index position, then shrink vector by 1 at the end O(constant)
 
 			// move last item to index location  
-			(*all_cells)[ (*all_cells).size()-1 ]->index=temp_index;
+			(*all_cells)[ (*all_cells).size()-1 ]->index = temp_index;
 			(*all_cells)[temp_index] = (*all_cells)[ (*all_cells).size()-1 ];
 			// shrink the vector
 			(*all_cells).pop_back();	
@@ -596,11 +620,9 @@ Cell* Cell::divide( )
 	
 	// evenly divide internalized substrates 
 	// if these are not actively tracked, they are zero anyway 
-	*internalized_substrates *= 0.5; 
-	*(child->internalized_substrates) = *internalized_substrates ; 
-	
-	// The following is already performed by create_cell(). JULY 2017 ***
-	// child->register_microenvironment( get_microenvironment() );
+	// (the child gets its half when the phenotype is copied below) 
+	for( double& amount : phenotype.molecular.internalized_total_substrates )
+	{ amount *= 0.5; }
 	
 	// randomly place the new agent close to me, accounting for orientation and 
 	// polarity (if assigned)
@@ -635,8 +657,6 @@ Cell* Cell::divide( )
 	if( this->functions.cell_division_direction_function )
 	{ 
 		rand_vec = this->functions.cell_division_direction_function( this ); 
-        if( default_microenvironment_options.simulate_2D == true )  // ensure vec in XY plane
-	        { rand_vec[2] = 0.0; }
 	}
 	else
 	{
@@ -645,26 +665,28 @@ Cell* Cell::divide( )
 		rand_vec = rand_vec- phenotype.geometry.polarity*(rand_vec[0]*state.orientation[0]+ 
 			rand_vec[1]*state.orientation[1]+rand_vec[2]*state.orientation[2])*state.orientation;	
 	}
+	if( microenvironment_i()->simulate_2D() == true )  // ensure vec in XY plane
+	{ rand_vec[2] = 0.0; }
 	// make sure it is a unit vector
 	normalize( &rand_vec );
 	// push the cells far enough apart to avoid strong overlap, but still maintain some overlap
 	rand_vec *= 0.5 * phenotype.geometry.radius;
 
-	child->assign_position(position[0] + rand_vec[0],
-						   position[1] + rand_vec[1],
-						   position[2] + rand_vec[2]);
+	child->assign_position(position()[0] + rand_vec[0],
+						   position()[1] + rand_vec[1],
+						   position().get(2) + rand_vec[2]);
 						 
 	//change my position to keep the center of mass intact 
 	// and then see if I need to update my voxel index
 	static double negative_one = -1.0; 
-	axpy( &position, negative_one , rand_vec ); // position = position - rand_vec; 
+	axpy( position(), negative_one , rand_vec ); // position = position - rand_vec; 
 
 	//If this cell has been moved outside of the boundaries, mark it as such.
 	//(If the child cell is outside of the boundaries, that has been taken care of in the assign_position function.)
-	if( !get_container()->underlying_mesh.is_position_valid(position[0], position[1], position[2]))
+	if( !get_container()->underlying_mesh.is_position_valid(position()[0], position()[1], position().get(2)))
 	{
 		is_out_of_domain = true;
-		is_active = false;
+		set_is_active( false );
 		is_movable = false;
 	}	
 	 
@@ -677,6 +699,8 @@ Cell* Cell::divide( )
 	// child->set_phenotype( phenotype ); 
 	// pAttackTarget was cleared above, so the daughter inherits a NULL one
 	child->phenotype = phenotype; 
+	// the copy replaced the child's volume, so BioFVM needs the new value
+	child->set_total_volume(child->phenotype.volume.total);
 
     if (child->phenotype.intracellular){
 		child->phenotype.intracellular->inherit(this);
@@ -707,7 +731,7 @@ Cell* Cell::divide( )
 	return child;
 }
 
-bool Cell::assign_position(std::vector<double> new_position)
+bool Cell::assign_position(const std::vector<double>& new_position)
 {
 	return assign_position(new_position[0], new_position[1], new_position[2]);
 }
@@ -723,14 +747,16 @@ void Cell::set_previous_velocity(double xV, double yV, double zV)
 
 bool Cell::assign_position(double x, double y, double z)
 {
-	position[0]=x;
-	position[1]=y;
-	position[2]=z;
+	Vector_View my_position = position(); 
+	my_position[0]=x;
+	my_position[1]=y;
+	if( my_position.size() > 2 )
+	{ my_position[2]=z; }
 	
 	// update microenvironment current voxel index
 	update_voxel_index();
 	// update current_mechanics_voxel_index
-	current_mechanics_voxel_index= get_container()->underlying_mesh.nearest_voxel_index( position );
+	current_mechanics_voxel_index= get_container()->underlying_mesh.nearest_voxel_index( position() );
 
     // Since it is most likely our first position, we update the max_cell_interactive_distance_in_voxel
 	// which was not initialized at cell creation
@@ -747,7 +773,7 @@ bool Cell::assign_position(double x, double y, double z)
 	if( !get_container()->underlying_mesh.is_position_valid(x,y,z) )
 	{	
 		is_out_of_domain = true; 
-		is_active = false; 
+		set_is_active( false ); 
 		is_movable = false; 
 		
 		return false;
@@ -758,7 +784,7 @@ bool Cell::assign_position(double x, double y, double z)
 
 void Cell::set_total_volume(double volume)
 {
-	Basic_Agent::set_total_volume(volume);
+	pImpl->set_total_volume(volume);
 	
 	// If the new volume is significantly different than the 
 	// current total volume, adjust all the sub-volumes 
@@ -839,7 +865,7 @@ void Cell::set_radius(double new_radius )
 	new_volume *= new_radius; 
 	new_volume *= new_radius; 
 	
-	this->set_total_volume( new_volume ); 
+	this->set_total_volume( new_volume );
 	return; 
 }
 
@@ -857,9 +883,9 @@ double& Cell::get_total_volume(void)
 
 void Cell::turn_off_reactions(double dt)
 {	
-	is_active = false;  
-	
-	for(int i=0;i< phenotype.secretion.uptake_rates.size();i++)
+	set_is_active( false );
+
+	for(int i=0;i< phenotype.secretion.pMicroenvironment->number_of_densities();i++)
 	{
 		phenotype.secretion.uptake_rates[i] = 0.0;  
 		phenotype.secretion.secretion_rates[i] = 0.0; 
@@ -874,7 +900,7 @@ Cell_Container * Cell::get_container()
 {
 	if(container == NULL)
 	{
-		container = (Cell_Container *)get_microenvironment()->agent_container;
+		container = (Cell_Container *)microenvironment_i()->get_agent_container();
 	}
 	
 	return container;
@@ -907,12 +933,12 @@ void Cell::update_position( double dt )
 	}
 	
 	// new AUgust 2017
-	if( default_microenvironment_options.simulate_2D == true )
+	if( microenvironment_i()->simulate_2D() )
 	{ velocity[2] = 0.0; }
 	
 	// std::vector<double> old_position(position); 
-	axpy( &position , d1 , velocity );  
-	axpy( &position , d2 , previous_velocity );  
+	axpy( position() , d1 , velocity );  
+	axpy( position() , d2 , previous_velocity );  
 	// overwrite previous_velocity for future use 
 	// if(sqrt(dist(old_position, position))>3* phenotype.geometry.radius)
 		// std::cout<<sqrt(dist(old_position, position))<<"old_position: "<<old_position<<", new position: "<< position<<", velocity: "<<velocity<<", previous_velocity: "<< previous_velocity<<std::endl;
@@ -920,16 +946,16 @@ void Cell::update_position( double dt )
 	previous_velocity = velocity; 
 	
 	velocity[0]=0; velocity[1]=0; velocity[2]=0;
-	if(get_container()->underlying_mesh.is_position_valid(position[0],position[1],position[2]))
+	if(get_container()->underlying_mesh.is_position_valid(position()[0],position()[1],position().get(2)))
 	{
-		updated_current_mechanics_voxel_index=get_container()->underlying_mesh.nearest_voxel_index( position );
+		updated_current_mechanics_voxel_index=get_container()->underlying_mesh.nearest_voxel_index( position() );
 	}
 	else
 	{
 		updated_current_mechanics_voxel_index=-1;
 		
 		is_out_of_domain = true; 
-		is_active = false; 
+		set_is_active( false ); 
 		is_movable = false; 
 	}
 	return; 
@@ -959,7 +985,7 @@ void Cell::update_voxel_in_container()
 		// std::cout<<"cell out of boundary..."<< __LINE__<<" "<<ID<<std::endl;
 		current_mechanics_voxel_index=-1;
 		is_out_of_domain=true;
-		is_active=false;
+		set_is_active( false );
 		return;
 	}
 	
@@ -1000,8 +1026,6 @@ void Cell::copy_data(Cell* copy_me)
 	
 	velocity = copy_me->velocity; 
 	// expected_phenotype = copy_me-> expected_phenotype; //it is taken care in set_phenotype
-	cell_source_sink_solver_temp1 = std::vector<double>(copy_me->cell_source_sink_solver_temp1);
-	cell_source_sink_solver_temp2 = std::vector<double>(copy_me->cell_source_sink_solver_temp2);
 	
 	return; 
 }
@@ -1028,9 +1052,11 @@ void Cell::add_potentials(Cell* other_agent)
 	// 9.820170012151277; // 12 * ( 1 - sqrt(2*pi/sqrt(3)))^2
 
 	double distance = 0; 
+	const Vector_View my_position = position(); 
+	const Vector_View other_position = (*other_agent).position(); 
 	for( int i = 0 ; i < 3 ; i++ ) 
 	{ 
-		displacement[i] = position[i] - (*other_agent).position[i]; 
+		displacement[i] = my_position.get(i) - other_position.get(i); 
 		distance += displacement[i] * displacement[i]; 
 	}
 	// Make sure that the distance is not zero
@@ -1133,19 +1159,12 @@ Cell* create_cell( Cell* (*custom_instantiate)())
 	}
 	
 	(*all_cells).push_back( pNew ); 
-	pNew->index=(*all_cells).size()-1;
+	pNew->index = (*all_cells).size()-1;
 	
-	// new usability enhancements in May 2017 
-	
-	if( BioFVM::get_default_microenvironment() )
-	{
-		pNew->register_microenvironment( BioFVM::get_default_microenvironment() );
-	}
-
 	// All the phenotype and other data structures are already set 
 	// by virtue of the default Cell constructor. 
 	
-	pNew->set_total_volume( pNew->phenotype.volume.total ); 
+	pNew->set_total_volume( pNew->phenotype.volume.total );
 	
 	return pNew; 
 }
@@ -1172,7 +1191,7 @@ Cell* create_cell( Cell_Definition& cd )
 	
 	pNew->assign_orientation();
 	
-	pNew->set_total_volume( pNew->phenotype.volume.total ); 
+	pNew->set_total_volume( pNew->phenotype.volume.total );
 	
 	return pNew; 
 }
@@ -1276,7 +1295,7 @@ void delete_cell( int index )
 	// alternative: copy last element to index position, then shrink vector by 1 at the end O(constant)
 
 	// move last item to index location  
-	(*all_cells)[ (*all_cells).size()-1 ]->index=index;
+	(*all_cells)[ (*all_cells).size()-1 ]->index = index;
 	(*all_cells)[index] = (*all_cells)[ (*all_cells).size()-1 ];
 	// shrink the vector
 	(*all_cells).pop_back();	
@@ -1314,7 +1333,7 @@ void delete_cell_original( int index ) // before June 11, 2020
 	// alternative: copy last element to index position, then shrink vector by 1 at the end O(constant)
 
 	// move last item to index location  
-	(*all_cells)[ (*all_cells).size()-1 ]->index=index;
+	(*all_cells)[ (*all_cells).size()-1 ]->index = index;
 	(*all_cells)[index] = (*all_cells)[ (*all_cells).size()-1 ];
 	// shrink the vector
 	(*all_cells).pop_back();	
@@ -1349,7 +1368,7 @@ bool is_neighbor_voxel(Cell* pCell, std::vector<double> my_voxel_center, std::ve
 	if(comparing_dimension != -1) 
 	{ //then it is an immediate neighbor (through side faces)
 		double surface_coord= 0.5*(my_voxel_center[comparing_dimension] + other_voxel_center[comparing_dimension]);
-		if(std::fabs(pCell->position[comparing_dimension] - surface_coord) > max_interactive_distance)
+		if(std::fabs(pCell->position().get(comparing_dimension) - surface_coord) > max_interactive_distance)
 		{ return false; }
 		return true;
 	}
@@ -1371,15 +1390,15 @@ bool is_neighbor_voxel(Cell* pCell, std::vector<double> my_voxel_center, std::ve
 	{
 		double line_coord1= 0.5*(my_voxel_center[comparing_dimension] + other_voxel_center[comparing_dimension]);
 		double line_coord2= 0.5*(my_voxel_center[comparing_dimension2] + other_voxel_center[comparing_dimension2]);
-		double distance_squared= std::pow( pCell->position[comparing_dimension] - line_coord1,2)+ std::pow( pCell->position[comparing_dimension2] - line_coord2,2);
+		double distance_squared= std::pow( pCell->position().get(comparing_dimension) - line_coord1,2)+ std::pow( pCell->position().get(comparing_dimension2) - line_coord2,2);
 		if(distance_squared > max_interactive_distance * max_interactive_distance)
 		{ return false; }
 		return true;
 	}
 	std::vector<double> corner_point= 0.5*(my_voxel_center+other_voxel_center);
-	double distance_squared= (corner_point[0]-pCell->position[0])*(corner_point[0]-pCell->position[0])
-		+(corner_point[1]-pCell->position[1])*(corner_point[1]-pCell->position[1]) 
-		+(corner_point[2]-pCell->position[2]) * (corner_point[2]-pCell->position[2]);
+	double distance_squared= (corner_point[0]-pCell->position()[0])*(corner_point[0]-pCell->position()[0])
+		+(corner_point[1]-pCell->position()[1])*(corner_point[1]-pCell->position()[1]) 
+		+(corner_point[2]-pCell->position().get(2)) * (corner_point[2]-pCell->position().get(2));
 	if(distance_squared > max_interactive_distance * max_interactive_distance)
 	{ return false; }
 	return true;
@@ -1435,7 +1454,7 @@ void Cell::ingest_cell( Cell* pCell_to_eat )
 
 			// set cell as unmovable and non-secreting 
 			pCell_to_eat->is_movable = false; 
-			pCell_to_eat->is_active = false; 
+			pCell_to_eat->set_is_active( false ); 
 
 			// absorb all the volume(s)
 
@@ -1487,12 +1506,16 @@ void Cell::ingest_cell( Cell* pCell_to_eat )
 			
 			// multiply by the fraction that is supposed to be ingested (for each substrate) 
 
-			*(pCell_to_eat->internalized_substrates) *= 
-				*(pCell_to_eat->fraction_transferred_when_ingested); // 
+			for ( int i = 0 ; i < pCell_to_eat->phenotype.molecular.pMicroenvironment->number_of_densities() ; i++ )
+			{
+				pCell_to_eat->phenotype.molecular.internalized_total_substrates[i] *= 
+					pCell_to_eat->phenotype.molecular.fraction_transferred_when_ingested[i]; //
+				
+				phenotype.molecular.internalized_total_substrates[i] += 
+					pCell_to_eat->phenotype.molecular.internalized_total_substrates[i];
 
-			*internalized_substrates += *(pCell_to_eat->internalized_substrates); 
-			static int n_substrates = internalized_substrates->size(); 
-			pCell_to_eat->internalized_substrates->assign( n_substrates , 0.0 ); 	
+				pCell_to_eat->phenotype.molecular.internalized_total_substrates[i] = 0.0;
+			}
 
 			// conserved quantitites in custom data during phagocytosis
 			// so that phagocyte cell absorbs the full amount from the engulfed cell;
@@ -1580,31 +1603,32 @@ void Cell::fuse_cell( Cell* pCell_to_fuse )
 			// set new position at center of volume 
 				// x_new = (vol_B * x_B + vol_S * x_S ) / (vol_B + vol_S )
 			
-			std::vector<double> new_position = position; // x_B
+			std::vector<double> new_position = position(); // x_B
 			new_position *= phenotype.volume.total; // vol_B * x_B 
 			double total_volume = phenotype.volume.total; 
 			total_volume += pCell_to_fuse->phenotype.volume.total ;  
 
-			axpy( &new_position , pCell_to_fuse->phenotype.volume.total , pCell_to_fuse->position ); // vol_B*x_B + vol_S*x_S
+			axpy( &new_position , pCell_to_fuse->phenotype.volume.total , pCell_to_fuse->position() ); // vol_B*x_B + vol_S*x_S
 			new_position /= total_volume; // (vol_B*x_B+vol_S*x_S)/(vol_B+vol_S);
 
-			static double xL = get_default_microenvironment()->mesh.bounding_box[0];		 
-			static double xU = get_default_microenvironment()->mesh.bounding_box[3]; 
+			static double xL = microenvironment_i()->get_mesh().bounding_box[0];		 
+			static double xU = microenvironment_i()->get_mesh().bounding_box[3]; 
 
-			static double yL = get_default_microenvironment()->mesh.bounding_box[1];		 
-			static double yU = get_default_microenvironment()->mesh.bounding_box[4]; 
+			static double yL = microenvironment_i()->get_mesh().bounding_box[1];		 
+			static double yU = microenvironment_i()->get_mesh().bounding_box[4]; 
 
-			static double zL = get_default_microenvironment()->mesh.bounding_box[2];		 
-			static double zU = get_default_microenvironment()->mesh.bounding_box[5]; 
+			static double zL = microenvironment_i()->get_mesh().bounding_box[2];		 
+			static double zU = microenvironment_i()->get_mesh().bounding_box[5]; 
 
 			if( new_position[0] < xL || new_position[0] > xU || 
 				new_position[1] < yL || new_position[1] > yU || 
 				new_position[2] < zL || new_position[2] > zU )
 			{
 				std::cout << "cell fusion at " << new_position << " violates domain bounds" << std::endl; 
-				std::cout << get_default_microenvironment()->mesh.bounding_box << std::endl << std::endl; 
+				std::cout << microenvironment_i()->get_mesh().bounding_box << std::endl << std::endl; 
 			}
-			position = new_position; 
+			for( int i=0; i < position().size() ; i++ )
+			{ position()[i] = new_position[i]; }
 			update_voxel_in_container();
 
 			// set number of nuclei 
@@ -1662,9 +1686,13 @@ void Cell::fuse_cell( Cell* pCell_to_fuse )
 
 			// absorb the internalized substrates 
 			
-			*internalized_substrates += *(pCell_to_fuse->internalized_substrates); 
-			static int n_substrates = internalized_substrates->size(); 
-			pCell_to_fuse->internalized_substrates->assign( n_substrates , 0.0 ); 	
+			for ( int i = 0 ; i < pCell_to_fuse->phenotype.molecular.pMicroenvironment->number_of_densities() ; i++ )
+			{
+				phenotype.molecular.internalized_total_substrates[i] += 
+					pCell_to_fuse->phenotype.molecular.internalized_total_substrates[i];
+
+				pCell_to_fuse->phenotype.molecular.internalized_total_substrates[i] = 0.0;
+			}
 
 			// set target volume(s)
 
@@ -1695,7 +1723,7 @@ void Cell::fuse_cell( Cell* pCell_to_fuse )
 			
 			// set cell as unmovable and non-secreting 
 			pCell_to_fuse->is_movable = false; 
-			pCell_to_fuse->is_active = false; 
+			pCell_to_fuse->set_is_active( false );
 		}
 
 	}
@@ -1745,11 +1773,11 @@ void Cell::lyse_cell( void )
 	// critical -- a real race, not a theoretical one. 
 	
 	// set volume to zero 
-	set_total_volume( 0.0 ); 
+	set_total_volume( 0.0 );
 
 	// set cell as unmovable and non-secreting 
 	is_movable = false; 
-	is_active = false; 	
+	set_is_active( false ); 	
 
 	return; 
 }
@@ -1964,7 +1992,7 @@ void display_cell_definitions( std::ostream& os )
 		os << val << ")" << std::endl 
 			<< "\t\t\talong " 
 			<< pM->chemotaxis_direction << " * grad(" 
-			<< microenvironment.density_names[ pM->chemotaxis_index ] << ") " << std::endl; 
+			<< microenvironment_i()->get_density_names()[ pM->chemotaxis_index ] << ") " << std::endl; 
 			
 		// secretion
 		
@@ -2110,6 +2138,11 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 	{ pCD = new Cell_Definition; }
 	else
 	{ pCD = &cell_defaults; }
+
+	// sync to microenvironment
+	pCD->pMicroenvironment = NULL;
+	if( BioFVM::microenvironment_i() != NULL )
+	{ pCD->sync_to_microenvironment(BioFVM::microenvironment_i()); }
 	
 	// set the name 
 	pCD->name = cd_node.attribute("name").value();
@@ -2162,7 +2195,7 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 
 		if( disable_bugfix == false )
 		{
-			int number_of_substrates = microenvironment.density_names.size(); 
+			int number_of_substrates = microenvironment_i()->get_density_names().size(); 
 			int number_of_cell_defs = cell_definition_indices_by_name.size(); 
 
 			// motility 
@@ -2171,10 +2204,10 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 			pCD->functions.update_migration_bias = NULL; 
 
 			// secretion  
-			pCD->phenotype.secretion.secretion_rates.assign(number_of_substrates,0.0); 
-			pCD->phenotype.secretion.uptake_rates.assign(number_of_substrates,0.0); 
-			pCD->phenotype.secretion.net_export_rates.assign(number_of_substrates,0.0); 
-			pCD->phenotype.secretion.saturation_densities.assign(number_of_substrates,0.0); 
+			pCD->phenotype.secretion.secretion_rates.fill( 0.0 ); 
+			pCD->phenotype.secretion.uptake_rates.fill( 0.0 ); 
+			pCD->phenotype.secretion.net_export_rates.fill( 0.0 ); 
+			pCD->phenotype.secretion.saturation_densities.fill( 0.0 ); 
 
 			// interaction 
 			pCD->phenotype.cell_interactions.apoptotic_phagocytosis_rate = 0.0; 
@@ -2202,13 +2235,8 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 
 	}
 
-	// sync to microenvironment
-	pCD->pMicroenvironment = NULL;
-	if( BioFVM::get_default_microenvironment() != NULL )
-	{ pCD->pMicroenvironment = BioFVM::get_default_microenvironment(); }
-
 	// figure out if this ought to be 2D
-	if( default_microenvironment_options.simulate_2D )
+	if( microenvironment_i()->simulate_2D() )
 	{
 		std::cout << "Note: setting cell definition to 2D based on microenvironment domain settings ... "
 		<< std::endl; 
@@ -2843,7 +2871,7 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 				pMot->restrict_to_2D = xml_get_my_bool_value( node_mot1 ); 
 			}
 			
-			if( default_microenvironment_options.simulate_2D && pMot->restrict_to_2D == false )
+			if( microenvironment_i()->simulate_2D() && pMot->restrict_to_2D == false )
 			{
 				std::cout << "Note: Overriding to set cell motility for " << pCD->name << " to 2D based on " 
 						  << "microenvironment domain settings ... " << std::endl; 				
@@ -2863,7 +2891,7 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 				// search for the right chemo index 
 				
 				std::string substrate_name = xml_get_string_value( node_mot1 , "substrate" ); 
-				pMot->chemotaxis_index = microenvironment.find_density_index( substrate_name ); 
+				pMot->chemotaxis_index = microenvironment_i()->find_density_index( substrate_name ); 
 				if( pMot->chemotaxis_index < 0)
 				{
 					std::cout << __FUNCTION__ << ": Error: parsing phenotype:motility:options:chemotaxis:  invalid substrate" << std::endl; 
@@ -2871,7 +2899,7 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 					exit(-1); 
 				}
 				
-				std::string actual_name = microenvironment.density_names[ pMot->chemotaxis_index ]; 
+				std::string actual_name = microenvironment_i()->get_density_names()[ pMot->chemotaxis_index ]; 
 				
 				// error check 
 				if( std::strcmp( substrate_name.c_str() , actual_name.c_str() ) != 0 )
@@ -2918,10 +2946,10 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 					while( node_cs )
 					{
 						std::string substrate_name = node_cs.attribute( "substrate").value(); 
-						int index = microenvironment.find_density_index( substrate_name ); 
+						int index = microenvironment_i()->find_density_index( substrate_name ); 
 						std::string actual_name = ""; 
 						if( index > -1 )
-						{ actual_name = microenvironment.density_names[ index ]; }
+						{ actual_name = microenvironment_i()->get_density_names()[ index ]; }
 			
 						// error check 
 						if( std::strcmp( substrate_name.c_str() , actual_name.c_str() ) != 0 )						
@@ -2954,35 +2982,35 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 		{
 			std::cout << "Cells of type " << pCD->name << " use standard chemotaxis: " << std::endl 
 			<< "\t d_bias (before normalization) = " << pMot->chemotaxis_direction << " * grad(" 
-			<< microenvironment.density_names[pMot->chemotaxis_index] << ")" << std::endl; 
+			<< microenvironment_i()->get_density_names()[pMot->chemotaxis_index] << ")" << std::endl; 
 		}
 
 		if( pCD->functions.update_migration_bias == advanced_chemotaxis_function && pMot->is_motile == true )
 		{
-			int number_of_substrates = microenvironment.density_names.size(); 
+			int number_of_substrates = microenvironment_i()->get_density_names().size(); 
 
 			std::cout << "Cells of type " << pCD->name << " use advanced chemotaxis: " << std::endl 
 			<< "\t d_bias (before normalization) = " 
-			<< pMot->chemotactic_sensitivities[0] << " * grad(" << microenvironment.density_names[0] << ")"; 
+			<< pMot->chemotactic_sensitivities[0] << " * grad(" << microenvironment_i()->get_density_names()[0] << ")"; 
 
 			for( int n=1; n < number_of_substrates; n++ )
-			{ std::cout << " + " << pMot->chemotactic_sensitivities[n] << " * grad(" << microenvironment.density_names[n] << ")"; }
+			{ std::cout << " + " << pMot->chemotactic_sensitivities[n] << " * grad(" << microenvironment_i()->get_density_names()[n] << ")"; }
 			std::cout << std::endl; 
 		}		
 
 		if( pCD->functions.update_migration_bias == advanced_chemotaxis_function_normalized && pMot->is_motile == true )
 		{
-			int number_of_substrates = microenvironment.density_names.size(); 
+			int number_of_substrates = microenvironment_i()->get_density_names().size(); 
 
 			std::cout << "Cells of type " << pCD->name << " use normalized advanced chemotaxis: " << std::endl 
 			<< "\t d_bias (before normalization) = " 
-			<< pMot->chemotactic_sensitivities[0] << " * grad(" << microenvironment.density_names[0] << ")" 
-			<< " / ||grad(" << microenvironment.density_names[0] << ")||"; 
+			<< pMot->chemotactic_sensitivities[0] << " * grad(" << microenvironment_i()->get_density_names()[0] << ")" 
+			<< " / ||grad(" << microenvironment_i()->get_density_names()[0] << ")||"; 
 
 			for( int n=1; n < number_of_substrates; n++ )
 			{
-				std::cout << " + " << pMot->chemotactic_sensitivities[n] << " * grad(" << microenvironment.density_names[n] << ")"
-				<< " / ||grad(" << microenvironment.density_names[n] << ")||"; 
+				std::cout << " + " << pMot->chemotactic_sensitivities[n] << " * grad(" << microenvironment_i()->get_density_names()[n] << ")"
+				<< " / ||grad(" << microenvironment_i()->get_density_names()[n] << ")||"; 
 			}
 			std::cout << std::endl; 
 		}		
@@ -3003,8 +3031,8 @@ Cell_Definition* initialize_cell_definition_from_pugixml( pugi::xml_node cd_node
 			// which substrate? 
 			
 			std::string substrate_name = node_sec.attribute( "name").value(); 
-			int index = microenvironment.find_density_index( substrate_name ); 
-			std::string actual_name = microenvironment.density_names[ index ]; 
+			int index = microenvironment_i()->find_density_index( substrate_name ); 
+			std::string actual_name = microenvironment_i()->get_density_names()[ index ]; 
 			
 			// error check 
 			if( std::strcmp( substrate_name.c_str() , actual_name.c_str() ) != 0 )
@@ -3721,7 +3749,7 @@ void Cell::isolate_from_domain( void )
 
 	// keep the out-of-domain flags in sync
 	is_out_of_domain = true;
-	is_active = false;
+	set_is_active( false );
 	is_movable = false;
 	return;
 }
@@ -3904,17 +3932,30 @@ std::vector<Cell*> find_nearby_cells( Cell* pCell )
 	return neighbors; 
 }
 
+// distance between two positions, read directly from the views: converting them to 
+// std::vector<double> would allocate memory for every pair of cells 
+static double distance_between( const Vector_View& position1 , const Vector_View& position2 )
+{
+	double out = 0.0; 
+	for( int i = 0 ; i < 3 ; i++ )
+	{
+		double difference = position1.get(i) - position2.get(i); 
+		out += difference * difference; 
+	}
+	return sqrt( out ); 
+}
+
 std::vector<Cell*> find_nearby_interacting_cells( Cell* pCell )
 {
 	std::vector<Cell*> neighbors = {}; 
+	const Vector_View my_position = pCell->position(); 
 
 	// First check the neighbors in my current voxel
 	std::vector<Cell*>::iterator neighbor;
 	std::vector<Cell*>::iterator end = pCell->get_container()->agent_grid[pCell->get_current_mechanics_voxel_index()].end();
 	for( neighbor = pCell->get_container()->agent_grid[pCell->get_current_mechanics_voxel_index()].begin(); neighbor != end; ++neighbor)
 	{
-		std::vector<double> displacement = (*neighbor)->position - pCell->position; 
-		double distance = norm( displacement ); 
+		double distance = distance_between( (*neighbor)->position() , my_position ); 
 		if( distance <= pCell->phenotype.mechanics.relative_maximum_adhesion_distance * pCell->phenotype.geometry.radius 
 			+ (*neighbor)->phenotype.mechanics.relative_maximum_adhesion_distance * (*neighbor)->phenotype.geometry.radius 
 			&& (*neighbor) != pCell )
@@ -3935,8 +3976,7 @@ std::vector<Cell*> find_nearby_interacting_cells( Cell* pCell )
 		end = pCell->get_container()->agent_grid[*neighbor_voxel_index].end();
 		for(neighbor = pCell->get_container()->agent_grid[*neighbor_voxel_index].begin();neighbor != end; ++neighbor)
 		{
-			std::vector<double> displacement = (*neighbor)->position - pCell->position; 
-			double distance = norm( displacement ); 
+			double distance = distance_between( (*neighbor)->position() , my_position ); 
 			if( distance <= pCell->phenotype.mechanics.relative_maximum_adhesion_distance * pCell->phenotype.geometry.radius 
 				+ (*neighbor)->phenotype.mechanics.relative_maximum_adhesion_distance * (*neighbor)->phenotype.geometry.radius
 				&& (*neighbor) != pCell	)

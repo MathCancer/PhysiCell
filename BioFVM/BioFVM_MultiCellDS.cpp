@@ -46,9 +46,17 @@
 #############################################################################
 */
 
-#include "BioFVM.h" 
+#include "BioFVM_basic_agent_interface.h"
+#include "../core_interface/PhysiCell_core_implementation.h"
+#include "../core/PhysiCell_cell.h"
+#include "BioFVM_microenvironment_interface.h"
+#include "BioFVM_utilities.h"
+#include "BioFVM_matlab.h"
+#include "BioFVM_vector.h"
 // #include "BioFVM_strings.h" 
 #include "BioFVM_MultiCellDS.h"
+
+#include <sstream>
 
 namespace BioFVM{
 std::string BioFVM_Version = "1.1.7";
@@ -347,10 +355,10 @@ void MultiCellDS_Metadata::display_information( std::ostream& os)
 		<< "Program run time: " << current_runtime << " " << runtime_units << std::endl; 
 }
 
-void MultiCellDS_Metadata::sync_to_microenvironment( Microenvironment& M )
+void MultiCellDS_Metadata::sync_to_microenvironment( Microenvironment_Interface& M )
 {
-	spatial_units = M.spatial_units; 
-	time_units = M.time_units; 
+	spatial_units = M.get_spatial_units(); 
+	time_units = M.get_time_units(); 
 	
 	return; 
 }
@@ -523,7 +531,7 @@ void reset_BioFVM_substrates_initialized_in_dom( void )
 }
 
 
-void add_BioFVM_substrates_to_open_xml_pugi( pugi::xml_document& xml_dom , std::string filename_base, Microenvironment& M )
+void add_BioFVM_substrates_to_open_xml_pugi( pugi::xml_document& xml_dom , std::string filename_base, Microenvironment_Interface& M )
 {
 	add_MultiCellDS_main_structure_to_open_xml_pugi( xml_dom ); 
 	
@@ -540,39 +548,39 @@ void add_BioFVM_substrates_to_open_xml_pugi( pugi::xml_document& xml_dom , std::
 		// add a domain 
 		node = node.append_child( "domain" ); 
 		pugi::xml_attribute attrib = node.append_attribute( "name" ); 
-		attrib.set_value( M.name.c_str() ); 
+		attrib.set_value( M.get_name().c_str() ); 
 		
 		// add the mesh
 		
 		node = node.append_child( "mesh" ); 
 		// information about the mesh 
 		attrib = node.append_attribute( "type" ); 
-		if( M.mesh.Cartesian_mesh == true )
+		if( M.get_mesh().Cartesian_mesh == true )
 		{ attrib.set_value( "Cartesian" ); }
 		else
 		{ attrib.set_value( "general"); }
 		attrib = node.append_attribute( "uniform" ); 
-		attrib.set_value( M.mesh.uniform_mesh ); 
+		attrib.set_value( M.get_mesh().uniform_mesh ); 
 		attrib = node.append_attribute( "regular" ); 
-		attrib.set_value( M.mesh.regular_mesh ); 		
+		attrib.set_value( M.get_mesh().regular_mesh ); 		
 		attrib = node.append_attribute( "units" ); 
-		attrib.set_value( M.mesh.units.c_str() );
+		attrib.set_value( M.get_mesh().units.c_str() );
 		// add the bounding box 
 		node = node.append_child( "bounding_box" ); 
 		attrib = node.append_attribute( "type" ); 
 		attrib.set_value( "axis-aligned" ); 
 		attrib = node.append_attribute( "units" ); 
-		attrib.set_value( M.mesh.units.c_str() ); 
-		sprintf( buffer , "%f %f %f %f %f %f" , M.mesh.bounding_box[0] , M.mesh.bounding_box[1] , M.mesh.bounding_box[2] , 
-		M.mesh.bounding_box[3] , M.mesh.bounding_box[4] , M.mesh.bounding_box[5] ); 
+		attrib.set_value( M.get_mesh().units.c_str() ); 
+		sprintf( buffer , "%f %f %f %f %f %f" , M.get_mesh().bounding_box[0] , M.get_mesh().bounding_box[1] , M.get_mesh().bounding_box[2] , 
+		M.get_mesh().bounding_box[3] , M.get_mesh().bounding_box[4] , M.get_mesh().bounding_box[5] ); 
 		node.append_child( pugi::node_pcdata ).set_value( buffer ); 
 		node = node.parent(); 		
 		// if Cartesian, add the x, y, and z coordinates 
-		if( M.mesh.Cartesian_mesh == true )
+		if( M.get_mesh().Cartesian_mesh == true )
 		{
-			write_coordinates_node(node, M.mesh.x_coordinates, "x_coordinates");
-			write_coordinates_node(node, M.mesh.y_coordinates, "y_coordinates");
-			write_coordinates_node(node, M.mesh.z_coordinates, "z_coordinates");
+			write_coordinates_node(node, M.get_mesh().x_coordinates, "x_coordinates");
+			write_coordinates_node(node, M.get_mesh().y_coordinates, "y_coordinates");
+			write_coordinates_node(node, M.get_mesh().z_coordinates, "z_coordinates");
 		}
 		// write out the voxels -- minimal data, even if redundant for cartesian 
 		if( save_mesh_as_matlab == false )
@@ -581,24 +589,24 @@ void add_BioFVM_substrates_to_open_xml_pugi( pugi::xml_document& xml_dom , std::
 			attrib = node.append_attribute("type");
 			attrib.set_value( "xml" ); 
 			char temp [1024]; 
-			for( unsigned int k=0; k < M.mesh.voxels.size() ; k++ )
+			for( unsigned int k=0; k < M.get_mesh().voxels.size() ; k++ )
 			{
 				node = node.append_child( "voxel" );
 				
 				attrib = node.append_attribute( "ID" ); 
-				attrib.set_value( M.mesh.voxels[k].mesh_index ); 
+				attrib.set_value( M.get_mesh().voxels[k].mesh_index ); 
 				attrib = node.append_attribute( "type" ); 
 				attrib.set_value( "cube" ); // allowed: cube or unknown 
 
 				node = node.append_child( "center" );
 				attrib = node.append_attribute( "delimiter" );
 				attrib.set_value( " " );
-				sprintf( temp , "%f %f %f" , M.mesh.voxels[k].center[0] , M.mesh.voxels[k].center[1], M.mesh.voxels[k].center[2] );
+				sprintf( temp , "%f %f %f" , M.get_mesh().voxels[k].center[0] , M.get_mesh().voxels[k].center[1], M.get_mesh().voxels[k].center[2] );
 				node.append_child( pugi::node_pcdata ).set_value( temp ); 
 				node = node.parent(); 
 				
 				node = node.append_child( "volume" );
-				sprintf( temp , "%f" , M.mesh.voxels[k].volume );
+				sprintf( temp , "%f" , M.get_mesh().voxels[k].volume );
 				node.append_child( pugi::node_pcdata ).set_value( temp ); 
 				node = node.parent(); 
 
@@ -614,7 +622,7 @@ void add_BioFVM_substrates_to_open_xml_pugi( pugi::xml_document& xml_dom , std::
 	
 			char filename [1024]; 
 			sprintf( filename , "%s_mesh%d.mat" , filename_base.c_str() , 0 ); 
-			M.mesh.write_to_matlab( filename ); 
+			M.get_mesh().write_to_matlab( filename ); 
 			
 			node = node.append_child( "filename" ); 
 			
@@ -644,9 +652,9 @@ void add_BioFVM_substrates_to_open_xml_pugi( pugi::xml_document& xml_dom , std::
 		{
 			node = node.append_child( "variable" ); 
 			attrib = node.append_attribute( "name" ); 
-			attrib.set_value( M.density_names[j].c_str() ); 
+			attrib.set_value( M.get_density_names()[j].c_str() ); 
 			attrib = node.append_attribute( "units" ); 
-			attrib.set_value( M.density_units[j].c_str() ); 
+			attrib.set_value( M.get_density_units()[j].c_str() ); 
 			attrib = node.append_attribute( "ID" ); 
 			attrib.set_value( j ); 
 			
@@ -655,18 +663,18 @@ void add_BioFVM_substrates_to_open_xml_pugi( pugi::xml_document& xml_dom , std::
 			node = node.parent(); 
 			
 			node = node.append_child( "diffusion_coefficient" ); 
-			sprintf( temp , "%f" , M.diffusion_coefficients[j] ); 
+			sprintf( temp , "%f" , M.get_diffusion_coefficients()[j] ); 
 			node.append_child( pugi::node_pcdata ).set_value( temp );
 			attrib = node.append_attribute( "units" ); 
-			sprintf( temp , "%s^2/%s" , M.spatial_units.c_str() , M.time_units.c_str() ); 
+			sprintf( temp , "%s^2/%s" , M.get_spatial_units().c_str() , M.get_time_units().c_str() ); 
 			attrib.set_value( temp ); 
 			node = node.parent(); 
 
 			node = node.append_child( "decay_rate" ); 
-			sprintf( temp , "%f" , M.decay_rates[j] ); 
+			sprintf( temp , "%f" , M.get_decay_rates()[j] ); 
 			node.append_child( pugi::node_pcdata ).set_value( temp );
 			attrib = node.append_attribute( "units" ); 
-			sprintf( temp , "1/%s" , M.time_units.c_str() ); 
+			sprintf( temp , "1/%s" , M.get_time_units().c_str() ); 
 			attrib.set_value( temp ); 
 			node = node.parent(); 
 
@@ -689,12 +697,12 @@ void add_BioFVM_substrates_to_open_xml_pugi( pugi::xml_document& xml_dom , std::
 			
 			char* buffer; 
 			buffer = new char [data_size]; 
-			for( unsigned int j=0 ; j < M.mesh.voxels.size() ; j++ )
+			for( unsigned int j=0 ; j < M.get_mesh().voxels.size() ; j++ )
 			{
-				vector_to_list( M.density_vector(j) , buffer , ' ' ); 
+				ptr_to_list( M.density_vector(j) , M.number_of_densities() , buffer , ' ' ); 
 				node = node.append_child( "data_vector"); 
 				attrib = node.append_attribute( "voxel_ID" ); 
-				attrib.set_value( M.mesh.voxels[j].mesh_index ); 
+				attrib.set_value( M.get_mesh().voxels[j].mesh_index ); 
 				attrib = node.append_attribute( "delimiter" ); 
 				attrib.set_value( " " ); 
 				
@@ -750,9 +758,9 @@ void add_BioFVM_substrates_to_open_xml_pugi( pugi::xml_document& xml_dom , std::
 		char* buffer; 
 		buffer = new char [data_size]; 
 		node = node.child( "data_vector" );
-		for( unsigned int j=0 ; j < M.mesh.voxels.size() ; j++ )
+		for( unsigned int j=0 ; j < M.get_mesh().voxels.size() ; j++ )
 		{
-			vector_to_list( M.density_vector(j) , buffer , ' ' ); 
+			ptr_to_list( M.density_vector(j) , M.number_of_densities() , buffer , ' ' ); 
 			node = node.first_child(); 
 			
 			node.set_value( buffer ); 
@@ -807,9 +815,9 @@ void write_coordinates_node(pugi::xml_node &node, const std::vector<double> &coo
 }
 
 // not yet implemented 
-void add_BioFVM_basic_agent_to_open_xml_pugi( pugi::xml_document& xml_dom, Basic_Agent& BA  ); 
+void add_BioFVM_basic_agent_to_open_xml_pugi( pugi::xml_document& xml_dom, Basic_Agent_Interface& BA  ); 
 
-void add_BioFVM_agents_to_open_xml_pugi( pugi::xml_document& xml_dom, std::string filename_base, Microenvironment& M )
+void add_BioFVM_agents_to_open_xml_pugi( pugi::xml_document& xml_dom, std::string filename_base, Microenvironment_Interface& M )
 {
 	if( save_cell_data == false )
 	{ return; }
@@ -832,9 +840,9 @@ void add_BioFVM_agents_to_open_xml_pugi( pugi::xml_document& xml_dom, std::strin
 		temp = new char [1024]; 
 		initialized = true; 
 		
-		sprintf( rate_chars, "1/%s" , M.time_units.c_str() ); 
-		sprintf( volume_chars, "%s^3" , M.spatial_units.c_str() ); 
-		sprintf( diffusion_chars , "%s^2/%s", M.spatial_units.c_str() , M.time_units.c_str() ); 
+		sprintf( rate_chars, "1/%s" , M.get_time_units().c_str() ); 
+		sprintf( volume_chars, "%s^3" , M.get_spatial_units().c_str() ); 
+		sprintf( diffusion_chars , "%s^2/%s", M.get_spatial_units().c_str() , M.get_time_units().c_str() ); 
 	}
 
 	node = node.child( "cell_populations" ); 
@@ -902,9 +910,11 @@ void add_BioFVM_agents_to_open_xml_pugi( pugi::xml_document& xml_dom, std::strin
 		}
 		
 		// next, create a matlab structure and save it!
+
+		auto* cells = PhysiCell::CoreImplementation::get_instance()->get_all_cells();
 		
 		// order: ID,x,y,z,volume,radius, 
-		int number_of_data_entries = all_basic_agents.size(); 
+		int number_of_data_entries = cells->size();
 		int size_of_each_datum = 1 + 3 + 1 + 3*M.number_of_densities(); // ID, x,y,z, volume,  src,sink,saturation (multiple) 
 
 		FILE* fp = write_matlab_header( size_of_each_datum, number_of_data_entries,  filename, "basic_agents" );  
@@ -912,23 +922,25 @@ void add_BioFVM_agents_to_open_xml_pugi( pugi::xml_document& xml_dom, std::strin
 		// storing data as cols 
 		for( int i=0; i < number_of_data_entries ; i++ )
 		{
-			double ID_temp = (double) all_basic_agents[i]->ID;
+			auto* agent = (*cells)[i];
+			double ID_temp = (double) agent->ID;
 			fwrite( (char*) &( ID_temp ) , sizeof(double) , 1 , fp ); 
 
-			fwrite( (char*) &( all_basic_agents[i]->position[0] ) , sizeof(double) , 1 , fp ); 
-			fwrite( (char*) &( all_basic_agents[i]->position[1] ) , sizeof(double) , 1 , fp ); 
-			fwrite( (char*) &( all_basic_agents[i]->position[2] ) , sizeof(double) , 1 , fp ); 
-			double volTemp=all_basic_agents[i]->get_total_volume();
+			fwrite( (char*) &( agent->position()[0] ) , sizeof(double) , 1 , fp );
+			fwrite( (char*) &( agent->position()[1] ) , sizeof(double) , 1 , fp );
+			const double z = agent->position().get(2);
+			fwrite( (char*) &z , sizeof(double) , 1 , fp );
+			double volTemp=agent->get_total_volume();
 			fwrite( (char*) &( volTemp ) , sizeof(double) , 1 , fp ); 
 			
 			// add variables and their source/sink/saturation values (per-cell basis)
 			for( unsigned int j=0; j < M.number_of_densities() ; j++ ) 
 			{
-				double dTemp = all_basic_agents[i]->get_total_volume() * (*all_basic_agents[i]->secretion_rates)[j]; 
+				double dTemp = agent->get_total_volume() * agent->secretion_rates()[j];
 				fwrite( (char*) &( dTemp ) , sizeof(double) , 1 , fp ); 
-				dTemp = all_basic_agents[i]->get_total_volume() * (*all_basic_agents[i]->uptake_rates)[j]; 
+				dTemp = agent->get_total_volume() * agent->uptake_rates()[j];
 				fwrite( (char*) &( dTemp ) , sizeof(double) , 1 , fp ); 
-				dTemp = (*all_basic_agents[i]->saturation_densities)[j]; 
+				dTemp = agent->saturation_densities()[j];
 				fwrite( (char*) &( dTemp ) , sizeof(double) , 1 , fp ); 
 			}
 			
@@ -952,12 +964,15 @@ void add_BioFVM_agents_to_open_xml_pugi( pugi::xml_document& xml_dom, std::strin
 
 	// now go through all cells 
 
+	auto* cells = PhysiCell::CoreImplementation::get_instance()->get_all_cells();
+
 	root = node; 
-	for( unsigned int i=0; i < all_basic_agents.size(); i++ )
+	for( unsigned int i=0; i < cells->size(); i++ )
 	{
+		auto* agent = (*cells)[i];
 		node = node.append_child( "cell" ); 
 		attrib = node.append_attribute( "ID" ); 
-		attrib.set_value(  all_basic_agents[i]->ID ); 
+		attrib.set_value( agent->ID );
 		
 		node = node.append_child( "phenotype_dataset" ); 
 		node = node.append_child( "phenotype" ); // add a type? 
@@ -970,7 +985,7 @@ void add_BioFVM_agents_to_open_xml_pugi( pugi::xml_document& xml_dom, std::strin
 		{
 			node = node.append_child( "variable" ); 
 			attrib = node.append_attribute( "name" ); 
-			attrib.set_value( M.density_names[j].c_str() ); 
+			attrib.set_value( M.get_density_names()[j].c_str() ); 
 			// ChEBI would go here later 
 			attrib = node.append_attribute( "ID" );
 			attrib.set_value( j ); 
@@ -978,21 +993,21 @@ void add_BioFVM_agents_to_open_xml_pugi( pugi::xml_document& xml_dom, std::strin
 			node = node.append_child( "export_rate" ); 
 			attrib = node.append_attribute( "units" ); 
 			attrib.set_value( rate_chars ); 
-			sprintf( temp , "%f" , all_basic_agents[i]->get_total_volume() * (*all_basic_agents[i]->secretion_rates)[j] ); 
+			sprintf( temp , "%f" , agent->get_total_volume() * agent->secretion_rates()[j] );
 			node.append_child( pugi::node_pcdata ).set_value( temp ); 
 			node = node.parent( ); 
 			
 			node = node.append_child( "import_rate" ); 
 			attrib = node.append_attribute( "units" ); 
 			attrib.set_value( rate_chars ); 
-			sprintf( temp,  "%f" , all_basic_agents[i]->get_total_volume() * (*all_basic_agents[i]->uptake_rates)[j] ); 
+			sprintf( temp,  "%f" , agent->get_total_volume() * agent->uptake_rates()[j] );
 			node.append_child( pugi::node_pcdata ).set_value( temp ); 
 			node = node.parent(); 
 			
 			node = node.append_child( "saturation_density" ); 
 			attrib = node.append_attribute( "units" ); 
-			attrib.set_value( M.density_units[j].c_str() ); 
-			sprintf( temp, "%f" , (*all_basic_agents[i]->saturation_densities)[j] ); 
+			attrib.set_value( M.get_density_units()[j].c_str() ); 
+			sprintf( temp, "%f" , agent->saturation_densities()[j] );
 			node.append_child( pugi::node_pcdata ).set_value( temp ); 
 			node = node.parent(); 
 			
@@ -1007,7 +1022,7 @@ void add_BioFVM_agents_to_open_xml_pugi( pugi::xml_document& xml_dom, std::strin
 		node = node.append_child("total_volume"); 
 		attrib = node.append_attribute("units"); 
 		attrib.set_value( volume_chars ); 
-		sprintf( temp,  "%f" , all_basic_agents[i]->get_total_volume()  ); 
+		sprintf( temp,  "%f" , agent->get_total_volume()  );
 		node.append_child( pugi::node_pcdata ).set_value( temp ); 		
 		node = node.parent(); 
 		node = node.parent(); 
@@ -1022,10 +1037,11 @@ void add_BioFVM_agents_to_open_xml_pugi( pugi::xml_document& xml_dom, std::strin
 		node = node.append_child( "state"); 
 		node = node.append_child( "position" ); 
 		attrib = node.append_attribute( "units" ); 
-		attrib.set_value( M.spatial_units.c_str() ); 
+		attrib.set_value( M.get_spatial_units().c_str() ); 
 		
-		// vector3_to_list( all_basic_agents[i]->position , temp , ' ');
-		sprintf( temp , "%.7e %.7e %.7e" , all_basic_agents[i]->position[0], all_basic_agents[i]->position[1], all_basic_agents[i]->position[2] ); 
+		// vector3_to_list( agent->position() , temp , ' ');
+		sprintf( temp , "%.7e %.7e %.7e" , agent->position()[0], agent->position()[1],
+			agent->position().get(2) );
 		node.append_child( pugi::node_pcdata ).set_value( temp ); 		
 		
 		node = root; 
@@ -1034,7 +1050,7 @@ void add_BioFVM_agents_to_open_xml_pugi( pugi::xml_document& xml_dom, std::strin
 	return; 
 }
 
-void add_BioFVM_to_open_xml_pugi( pugi::xml_document& xml_dom , std::string filename_base, double current_simulation_time , Microenvironment& M )
+void add_BioFVM_to_open_xml_pugi( pugi::xml_document& xml_dom , std::string filename_base, double current_simulation_time , Microenvironment_Interface& M )
 {
 	
 	add_MultiCellDS_main_structure_to_open_xml_pugi( xml_dom ); 
@@ -1050,7 +1066,7 @@ void add_BioFVM_to_open_xml_pugi( pugi::xml_document& xml_dom , std::string file
 	return; 
 }
 
-void save_BioFVM_to_MultiCellDS_xml_pugi( std::string filename_base , Microenvironment& M , double current_simulation_time)
+void save_BioFVM_to_MultiCellDS_xml_pugi( std::string filename_base , Microenvironment_Interface& M , double current_simulation_time)
 {
 	add_BioFVM_to_open_xml_pugi( biofvm_doc , filename_base , current_simulation_time , M ); 
 		
@@ -1065,321 +1081,8 @@ void save_BioFVM_to_MultiCellDS_xml_pugi( std::string filename_base , Microenvir
 
 /* future / not yet supported */
 
-void read_BioFVM_from_open_xml_pugi( pugi::xml_document& xml_dom , std::string filename_base, double& current_simulation_time , Microenvironment& M );
-void read_BioFVM_to_MultiCellDS_xml_pugi( std::string filename_base , Microenvironment& M , double& current_simulation_time ); 
-
-/* partly-implemented code snippets -- not to be used as of February 2016 */
-
-// not yet supported 
-void read_microenvironment_from_MultiCellDS_xml( Microenvironment& M_destination , std::string filename )
-{
-	std::cout << "Reading data from file " << filename << " ... " ; 
-	pugi::xml_document doc; 
-	// pugi::xml_parse_result result = // g++ warning: set but not used 
-	doc.load_file( filename.c_str()  );
-	
-	read_microenvironment_from_MultiCellDS_xml( M_destination , doc ); 
-}
-
-// not yet supported 
-void read_microenvironment_from_MultiCellDS_xml( Microenvironment& M_destination , pugi::xml_document& xml_dom )
-{
-        size_t result;
-
-	// find the first microenvironment 
-	
-	using namespace pugi;
-	xml_node root = xml_dom.child("MultiCellDS");
-	root = root.child( "microenvironment");
-	root = root.child("domain");
-
-	// read all the microenvironments 
-	
-	// int microenvironment_index = -1; // g++ warning: set but not used 
-	while( root )
-	{
-		M_destination.name = root.attribute("name").value(); 
-		
-		// read the mesh 
-		bool cartesian = true; 
-		
-		xml_node node = root.child( "mesh" );
-		if( strcmp(  node.attribute( "type" ).value()  , "Cartesian" ) != 0 && strcmp(  node.attribute( "type" ).value()  , "cartesian" ) != 0  ) 
-		{ cartesian = false; }
-
-		M_destination.mesh.units = node.attribute("units").value(); 
-		M_destination.spatial_units = node.attribute("units").value(); 
-
-		// if the dataset doesn't specify uniform or regular at all, assume it's very simple (regular Cartesian)
-		if( node.attribute("uniform" ) )
-		{ M_destination.mesh.uniform_mesh = node.attribute("uniform").as_bool(); }
-		else
-		{ M_destination.mesh.uniform_mesh = true; } 
-		
-		if( node.attribute("regular" ) )
-		{ M_destination.mesh.regular_mesh = node.attribute("regular").as_bool(); }
-		else
-		{ M_destination.mesh.regular_mesh = true; }
-
-		// get the bounding box 
-		node = node.child( "bounding_box");
-		
-		// int i=0; // g++ warning: set but not used 
-		
-		csv_to_vector( node.text().get() , M_destination.mesh.bounding_box ); 
-		
-		// if Cartesian, try to get the mesh just by reading the x, y, z coordinates 
-		if( cartesian == true )
-		{
-			// bool read_coordinates = true; // g++ warning: set but not used 
-			
-			// read the x coordinates 
-			node = node.parent();
-			node = node.child("x_coordinates"); 
-			M_destination.mesh.x_coordinates.clear();
-			// i=0;// g++ warning: set but not used 
-			
-			csv_to_vector( node.text().get() , M_destination.mesh.x_coordinates ); 
-			
-			if( M_destination.mesh.x_coordinates.size() > 1 )
-			{ M_destination.mesh.dx = M_destination.mesh.x_coordinates[1] - M_destination.mesh.x_coordinates[0]; }
-			else
-			{ M_destination.mesh.dx = 1.0; }
-		
-			// read the y coordinates 
-			node = node.parent();
-			node = node.child("y_coordinates"); 
-			M_destination.mesh.y_coordinates.clear();
-			// i=0; // g++ warning: set but not used 
-			
-			csv_to_vector( node.text().get() , M_destination.mesh.y_coordinates );
-			
-			if( M_destination.mesh.y_coordinates.size() > 1 )
-			{ M_destination.mesh.dy = M_destination.mesh.y_coordinates[1] - M_destination.mesh.y_coordinates[0]; }
-			else
-			{ M_destination.mesh.dy = 1.0; }
-
-			// read the z coordinates 
-			node = node.parent();
-			node = node.child("z_coordinates"); 
-			M_destination.mesh.z_coordinates.clear();
-			// i=0; // g++ warning: set but not used 
-			csv_to_vector( node.text().get() , M_destination.mesh.z_coordinates );
-			if( M_destination.mesh.z_coordinates.size() > 1 )
-			{ M_destination.mesh.dz = M_destination.mesh.z_coordinates[1] - M_destination.mesh.z_coordinates[0]; }
-			else
-			{ M_destination.mesh.dz = 1.0; }
-			
-			M_destination.mesh.dV = M_destination.mesh.dx * M_destination.mesh.dy * M_destination.mesh.dz; 
-			M_destination.mesh.dS = M_destination.mesh.dx * M_destination.mesh.dy; 
-			M_destination.mesh.dS_xy = M_destination.mesh.dx * M_destination.mesh.dy;
-			M_destination.mesh.dS_yz = M_destination.mesh.dy * M_destination.mesh.dz;
-			M_destination.mesh.dS_xz = M_destination.mesh.dx * M_destination.mesh.dz;
-			
-			// now, use this mesh information to properly initialize M_destination.mesh
-			
-			if( M_destination.mesh.x_coordinates.size() < 2 )
-			{ M_destination.mesh.dx = M_destination.mesh.bounding_box[3] - M_destination.mesh.bounding_box[0]; } 
-			if( M_destination.mesh.y_coordinates.size() < 2 )
-			{ M_destination.mesh.dy = M_destination.mesh.bounding_box[4] - M_destination.mesh.bounding_box[1]; } 
-			if( M_destination.mesh.z_coordinates.size() < 2 )
-			{ M_destination.mesh.dz = M_destination.mesh.bounding_box[5] - M_destination.mesh.bounding_box[2]; } 
-
-			if( M_destination.mesh.regular_mesh || M_destination.mesh.uniform_mesh )
-			{
-				M_destination.resize_space( M_destination.mesh.bounding_box[0], M_destination.mesh.bounding_box[3], 
-					M_destination.mesh.bounding_box[1], M_destination.mesh.bounding_box[4], 
-					M_destination.mesh.bounding_box[2], M_destination.mesh.bounding_box[5],
-					M_destination.mesh.dx, M_destination.mesh.dy, M_destination.mesh.dz ); 			
-			}
-			else
-			{
-				std::cout << "Warning! BioFVM / MultiCellDS cannot currently fully initialize to non-regular Cartesian data!" << std::endl; 
-			}
-		}
-		
-		if( cartesian == false || M_destination.mesh.regular_mesh == false )
-		{
-			// Read in the voxels here and create them.
-			// If non-regular Cartesian, create and populate them here, one by one. 
-			
-			node = node.parent(); // now we're at the mesh level 
-			pugi::xml_node node1 = node; // set a "bookmark" at the mesh level 
-
-			node = node.child( "voxels" );  // now we're at the voxels level 
-			
-			// are the voxels written in matlab format or as xml? 
-			// pugi::xml_attribute attrib = node.attribute( "type" ); // g++ warning: set but not used 
-			
-			if( strcmp(  node.attribute( "type" ).value()  , "matlab" ) == 0 )
-			{
-				std::cout << "matlab" << std::endl; 				
-				M_destination.mesh.Cartesian_mesh = false; 
-				M_destination.mesh.uniform_mesh = false; 
-				M_destination.mesh.regular_mesh = false; 
-				M_destination.mesh.use_voxel_faces = false; 				
-				
-				// determine the number of voxels 
-				unsigned int rows; 
-				unsigned int columns; 
-				FILE* fp = read_matlab_header( &rows, &columns, node.text().get() ); 
-				unsigned int voxel_count = columns; 
-				
-				// resize the appropriate data structure 
-				M_destination.resize_voxels( voxel_count );	
-
-				// read the data directly into the voxels  
-				for( unsigned int j=0; j < columns ; j++ )
-				{
-					// read x, y, z, dV
-					result = fread( (char*) & (M_destination.mesh.voxels[j].center[0])   , sizeof(double) , 1 , fp );
-					result = fread( (char*) & (M_destination.mesh.voxels[j].center[1])   , sizeof(double) , 1 , fp );
-					result = fread( (char*) & (M_destination.mesh.voxels[j].center[2])   , sizeof(double) , 1 , fp );
-					result = fread( (char*) & (M_destination.mesh.voxels[j].volume)   , sizeof(double) , 1 , fp );
-				} 
-				fclose( fp );				
-			}
-			else
-			{
-				// Need to set the mesh to non-Cartesian. 
-				// We're in very, very basic mode here. 
-				
-				M_destination.mesh.Cartesian_mesh = false; 
-				M_destination.mesh.uniform_mesh = false; 
-				M_destination.mesh.regular_mesh = false; 
-				M_destination.mesh.use_voxel_faces = false; 
-				
-				// first, figure out how many voxels. 
-				node = node.child( "voxel" ); 
-				std::cout << node.name() << std::endl; 
-				int voxel_count = 0; 
-				while( node )
-				{
-					voxel_count++; 
-					node = node.next_sibling( "voxel" ); 
-				}
-				
-				// now, resize the data structures 
-				M_destination.resize_voxels( voxel_count ); 
-				
-				// now, go back and read in the data 
-				node = root; // microenvironment; 
-				node = node.child( "mesh" ); 
-				node = node.child( "voxels" );
-				node = node.child( "voxel"); 
-				
-				int voxel_index = 0; 
-				while( node ) 
-				{
-					M_destination.mesh.voxels[voxel_index].mesh_index = node.attribute( "ID" ).as_int(); 
-					
-					// now, get the coordinates 
-					node = node.child("center"); 
-					csv_to_vector( node.first_child().value() , M_destination.mesh.voxels[voxel_index].center ); 
-					node = node.parent(); 
-					
-					// now, get the volume
-					node = node.child( "volume"); 
-					M_destination.mesh.voxels[voxel_index].volume = strtod( node.first_child().value() , NULL );  
-					node = node.parent(); 
-
-					voxel_index++; 
-					node = node.next_sibling( "voxel" ); 
-				}	
-			}
-			
-			node = node1; // now we're at the mesh level 
-		}
-		else
-		{
-			node = node.parent(); // now we're at the mesh level 
-		}	
-		
-		// if not Cartesian, or if we couldn't read the coordinates, read all the voxels manually 
-		
-		// after reading the mesh, get the data
-		node=node.parent(); // now we're at the microenvironment level 
-		node=node.child("densities"); 
-		
-		// first, read in all the densities names and properties, and resize the data appropriately. 
-
-		node=node.child("density");
-		bool added_first_density = false; 
-		int substrate_index = 0; 
-		while( node )
-		{
-			if( added_first_density == false )
-			{
-				M_destination.set_density( 0 , node.attribute("name").value() , node.attribute("units").value() );
-				added_first_density = true;
-				substrate_index = 0; 
-			}
-			else
-			{
-				M_destination.add_density( node.attribute("name").value() , node.attribute("units").value() ); 
-				substrate_index++; 
-			}
-			
-			// get the diffusivity 
-			node = node.child( "diffusion_constant" ); 
-			M_destination.diffusion_coefficients[substrate_index] = strtod(  node.first_child().value() , NULL ); 
-			node = node.parent();
-
-			// get the decay rate 
-			node = node.child( "decay_rate" ); 
-			M_destination.decay_rates[substrate_index] = strtod(  node.first_child().value() , NULL ); 
-			node = node.parent(); 
-			
-			node = node.next_sibling("density");
-		}
-		
-		// lastly, read in all the density data 
-		node = root.child( "data" ); 
-		
-		// read in if stored as matlab 		
-		if( strcmp(  node.attribute( "type" ).value()  , "matlab" ) == 0 ) 
-		{  
-			unsigned int rows; 
-			unsigned int columns; 
-			FILE* fp = read_matlab_header( &rows, &columns, node.text().get() ); 			
-			unsigned int start_row = 0; 
-			if( rows > M_destination.number_of_densities() )
-			{ start_row = 4; }
-			
-
-			// read the data directly into the microenvironment 
-			for( unsigned int j=0; j < columns ; j++ )
-			{
-				double temp; 
-				// read x,y,z,dV to a temp (throwaway) variable (if start_row == 4)
-				for( unsigned int i=0; i < start_row ; i++ )
-				{ result = fread( (char*) &temp , sizeof(double) , 1 , fp ); }
-
-				// now, read the actual data 
-				for( unsigned int i=start_row; i < rows ; i++ )
-				{ result = fread( (char*) &( M_destination.density_vector(j)[i-start_row] ) , sizeof(double) , 1 , fp ); }
-			} 
-			
-			fclose( fp );
-		}	
-		else
-		{
-			// attempt to read it in as XML data, voxel by voxel 
-			node = node.child( "density_vector" ); 
-			for( unsigned int j=0 ; j < M_destination.mesh.voxels.size() ; j++ )
-			{
-				csv_to_vector( node.first_child().value() , M_destination.density_vector(j)  ); 
-				if( node.next_sibling( "density_vector" ) ) 
-				{ node = node.next_sibling( "density_vector" ); }		
-			}
-			node = node.parent(); 
-		}
-		root = root.next_sibling(); 
-	}		
-
-	std::cout << "done!" << std::endl; 
-	return; 
-} 
+void read_BioFVM_from_open_xml_pugi( pugi::xml_document& xml_dom , std::string filename_base, double& current_simulation_time , Microenvironment_Interface& M );
+void read_BioFVM_to_MultiCellDS_xml_pugi( std::string filename_base , Microenvironment_Interface& M , double& current_simulation_time ); 
 
 bool read_microenvironment_from_matlab( std::string mat_filename )
 {
@@ -1398,18 +1101,18 @@ bool read_microenvironment_from_matlab( std::string mat_filename )
 	int number_of_mat_voxels = num_cols; 
 	int number_of_mat_substrates = num_rows - 3 -1; 
 
-	if( number_of_mat_substrates != microenvironment.number_of_densities() )
+	if( number_of_mat_substrates != microenvironment_i()->number_of_densities() )
 	{
 		std::cout << "Error reading microenvironment from " << mat_filename << "! ";  
-		std::cout << "Expected " << microenvironment.number_of_densities() << " substrates but only detected "
+		std::cout << "Expected " << microenvironment_i()->number_of_densities() << " substrates but only detected "
 			<< number_of_mat_substrates << std::endl; 
 		return false; 
 	}
 
-	if( number_of_mat_voxels != microenvironment.number_of_voxels() )
+	if( number_of_mat_voxels != microenvironment_i()->number_of_voxels() )
 	{
 		std::cout << "Error reading microenvironment from " << mat_filename << "! ";  
-		std::cout << "Expected " << microenvironment.number_of_voxels() << " voxels but only detected "
+		std::cout << "Expected " << microenvironment_i()->number_of_voxels() << " voxels but only detected "
 			<< number_of_mat_voxels << std::endl; 
 		return false; 
 	}
@@ -1418,7 +1121,7 @@ bool read_microenvironment_from_matlab( std::string mat_filename )
 	{
 		// std::cout << microenvironment.mesh.voxels[n].center << " vs " << mat[0][n] << " " << mat[1][n] << " " << mat[2][n] << std::endl; 	
 		for( int k=4; k < num_rows ; k++ )
-		{ microenvironment(n)[k-4] = mat[k][n]; }
+		{ microenvironment_i()->density_vector(n)[k-4] = mat[k][n]; }
 	}
 
 	std::cout << "done!" << std::endl << std::endl; 

@@ -57,6 +57,29 @@
 
 namespace BioFVM{
 
+/* Non-owning view of spatial coordinates stored elsewhere (e.g., an agent's position). 
+   It has 3 components, or possibly only 2 in 2D simulations. */ 
+class Vector_View
+{
+ private:
+	double* data_; 
+	int size_; 
+
+ public:
+	Vector_View( double* data , int size ) : data_(data) , size_(size) {}
+
+	// direct access; i must be less than size() 
+	double& operator[]( int i ) const { return data_[i]; }
+	// value of component i, or zero if it is not stored (z in 2D) 
+	double get( int i ) const { return i < size_ ? data_[i] : 0.0; }
+
+	double* data() const { return data_; }
+	int size() const { return size_; }
+
+	// copy into a 3-vector, with zero for components that are not stored 
+	operator std::vector<double>() const { return { get(0) , get(1) , get(2) }; }
+};
+
 /* faster operator overloading. multiplication and division are element-wise (Hadamard) */ 
 
 std::vector<double> operator-( const std::vector<double>& v1 , const std::vector<double>& v2 );
@@ -103,9 +126,14 @@ void randomize( std::vector<double>* v );
 /* axpy and related BLAS-type operations */ 
 
 // y = y + a*x 
+void axpy( std::vector<double>* y, const double& a , const double* x );
+// y = y + a*x 
 void axpy( std::vector<double>* y, const double& a , const std::vector<double>& x );
 // y = y + a.*x
 void axpy( std::vector<double>* y, const std::vector<double>& a , const std::vector<double>& x ); 
+
+// y = y + a*x  (only for the components stored in y)
+void axpy( Vector_View y, const double& a , const std::vector<double>& x );
 
 // y = y - a*x 
 void naxpy( std::vector<double>* y, const double& a , const std::vector<double>& x );
@@ -138,6 +166,7 @@ void list_to_vector( const char* buffer , std::vector<double>& vect , char delim
 char* vector_to_list( const std::vector<double>& vect , char delim );
 void vector_to_list_safe( const std::vector<double>& vect , char*& buffer , char delim );
 void vector_to_list( const std::vector<double>& vect , char*& buffer , char delim );
+void ptr_to_list( const double* vect , int size , char*& buffer , char delim );
 
 void vector3_to_list( const std::vector<double>& vect , char*& buffer , char delim ); 
 

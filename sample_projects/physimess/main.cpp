@@ -101,6 +101,7 @@ int main( int argc, char* argv[] )
 	}
 	if( !XML_status )
 	{ exit(-1); }
+	Microenvironment_Interface& microenvironment = *microenvironment_i();
 	
 	// copy config file to output directry 
 	system( copy_command ); 
@@ -219,7 +220,7 @@ int main( int argc, char* argv[] )
 			physimess_mechanics(mechanics_dt);
 			
 			// run PhysiCell 
-			((Cell_Container *)microenvironment.agent_container)->update_all_cells( PhysiCell_globals.current_time );
+			((Cell_Container *)microenvironment.get_agent_container())->update_all_cells( PhysiCell_globals.current_time );
 			
 			/*
 			  Custom add-ons could potentially go here. 

@@ -75,6 +75,8 @@
 #include <fstream>
 #include "./PhysiCell_settings.h"
 #include "../core/PhysiCell_cell.h"
+#include "../core/PhysiCell_main_core_implementation.h"
+#include "../BioFVM/BioFVM_microenvironment.h"
 
 using namespace BioFVM; 
 
@@ -114,7 +116,10 @@ bool load_PhysiCell_config_file( std::string filename )
 	
 	// now read the microenvironment (optional) 
 	
-	if( !setup_microenvironment_from_XML( physicell_config_root ) )
+	if( CoreImplementation::get_instance() == nullptr )
+	{ CoreImplementation::set_instance( new MainCoreImplementation() ); }
+
+	if( !microenvironment_i()->setup_microenvironment_from_XML( filename ) )
 	{
 		std::cout << std::endl
 			<< "Warning: microenvironment_setup not found in " << filename << std::endl
