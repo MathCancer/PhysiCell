@@ -50,8 +50,6 @@
 #include "BioFVM_agent_container.h"
 #include "BioFVM_vector.h" 
 
-#include <stdexcept>
-
 namespace BioFVM{
 
 
@@ -75,8 +73,6 @@ int take_next_basic_agent_ID( void )
 
 Basic_Agent::Basic_Agent()
 {
-	//give the agent a unique ID  
-	ID_ = take_next_basic_agent_ID(); 
 	// initialize position and velocity
 	is_active_=true;
 	
@@ -107,7 +103,7 @@ bool Basic_Agent::assign_position(double x, double y, double z)
 {
 	if( !get_microenvironment()->mesh.is_position_valid(x,y,z))
 	{	
-		// std::cout<<"Error: the new position for agent "<< ID_ << " is invalid: "<<x<<","<<y<<","<<"z"<<std::endl;
+		// std::cout<<"Error: the new position is invalid: "<<x<<","<<y<<","<<"z"<<std::endl;
 		return false;
 	}
 	position_[0]=x;
@@ -176,15 +172,6 @@ void Basic_Agent::set_internal_uptake_constants( double dt )
 	volume_is_changed = false; 
 	
 	return; 
-}
-
-void Basic_Agent::register_microenvironment( Microenvironment_Interface* microenvironment_in )
-{
-	auto me = dynamic_cast<BioFVM::Microenvironment*>(microenvironment_in);
-	if (!me) {
-		throw std::invalid_argument("Basic_Agent::register_microenvironment: Provided Microenvironment_Interface is not a BioFVM::Microenvironment.");
-	}
-	register_microenvironment(me);
 }
 
 void Basic_Agent::register_microenvironment( Microenvironment* microenvironment_in )
@@ -267,11 +254,6 @@ void Basic_Agent::set_total_volume(double volume)
 {
 	this->volume = volume;
 	volume_is_changed = true;
-}
-
-Microenvironment_Interface* Basic_Agent::get_microenvironment_interface( void )
-{
-	return microenvironment;
 }
 
 void Basic_Agent::simulate_secretion_and_uptake( double dt )

@@ -770,20 +770,11 @@ void Microenvironment::simulate_secretion_and_uptake( double dt )
 	#pragma omp parallel for
 	for( long long i = 0; i < cells->size(); i++ )
 	{
-		(*cells)[i]->simulate_secretion_and_uptake( dt );
+		// agents of this microenvironment are always created as Basic_Agent 
+		static_cast<Basic_Agent*>( (*cells)[i]->get_core_entity() )->simulate_secretion_and_uptake( dt );
 	}
 
 	return;
-}
-
-void Microenvironment::update_container()
-{	
-	auto* cells = PhysiCell::CoreImplementation::get_instance()->get_all_cells();
-	#pragma omp parallel for
-	for( long long i = 0; i < cells->size(); i++ )
-	{
-		(*cells)[i]->update_voxel_index();
-	}
 }
 
 void Microenvironment::update_rates( void )

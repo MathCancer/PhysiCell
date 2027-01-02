@@ -960,7 +960,7 @@ void Substrate_Property::resize( int number_of_densities )
 int Substrate_Property::size( void ) const
 {
 	if( pAgent )
-	{ return pAgent->get_microenvironment_interface()->number_of_densities(); }
+	{ return microenvironment_i()->number_of_densities(); }
 	return values.size(); 
 }
 
@@ -1017,31 +1017,6 @@ void Secretion::sync_to_microenvironment( Microenvironment_Interface* pNew_Micro
 	uptake_rates.resize( number_of_densities ); 
 	saturation_densities.resize( number_of_densities ); 
 	net_export_rates.resize( number_of_densities ); 
-	
-	return; 
-}
-
-void Secretion::advance( Basic_Agent_Interface* pCell, Phenotype& phenotype , double dt )
-{
-	// if this phenotype is not associated with a cell, exit 
-	if( pCell == NULL )
-	{ return; }
-
-	// if there is no microenvironment, attempt to sync. 
-	if( pMicroenvironment == NULL )
-	{
-		sync_to_microenvironment( microenvironment_i() ); 
-
-		// if we've still failed, return. 
-		if( pMicroenvironment == NULL ) 
-		{
-			return; 
-		}
-	}
-
-	// now, call the BioFVM secretion/uptake function 
-	
-	pCell->simulate_secretion_and_uptake( dt );
 	
 	return; 
 }

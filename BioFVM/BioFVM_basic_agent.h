@@ -62,7 +62,7 @@ void reset_max_basic_agent_ID( void );
 // (never lowers the counter). Used when agents are given IDs from elsewhere,
 // e.g., when resuming from saved output.
 void raise_max_basic_agent_ID( int minimum_next_ID );
-// returns the ID for a new agent and advances the counter. All agent implementations share it. 
+// returns the ID for a new cell and advances the counter. 
 int take_next_basic_agent_ID( void ); 
 
 class Basic_Agent final : public Basic_Agent_Interface
@@ -104,17 +104,8 @@ class Basic_Agent final : public Basic_Agent_Interface
 	void set_internal_uptake_constants( double dt ) override; // any time you update the cell volume or rates, should call this function. 
 
 	void register_microenvironment( Microenvironment* );
-	void register_microenvironment( Microenvironment_Interface* ) override;
 	Microenvironment* get_microenvironment( void );
-	Microenvironment_Interface* get_microenvironment_interface( void ) override; 
 
-	int ID_;
-	int index_;
-	
-	// ID and type accessors
-	int& ID() override { return ID_; }
-	int& index() override { return index_; }
-	
 	bool assign_position(double x, double y, double z);
 	bool assign_position(std::vector<double> new_position);
 
@@ -123,7 +114,6 @@ class Basic_Agent final : public Basic_Agent_Interface
 	void update_position( double dt );
 	
 	// Activity status
-	bool is_active() override { return is_active_; }
 	void set_is_active(bool value) override { is_active_ = value; }
 	
 	// Getter methods for vector pointers
@@ -139,7 +129,7 @@ class Basic_Agent final : public Basic_Agent_Interface
 	virtual ~Basic_Agent(){};
 	// simulate secretion and uptake at the nearest voxel at the indicated microenvironment.
 	// if no microenvironment indicated, use the currently selected microenvironment. 
-	void simulate_secretion_and_uptake( double dt ) override; 
+	void simulate_secretion_and_uptake( double dt ); 
 
 	int get_current_voxel_index( void ) override; 
 	// directly access the substrate vector at the nearest voxel at the indicated microenvironment 

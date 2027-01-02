@@ -27,8 +27,7 @@ public:
 	virtual BioFVM::Microenvironment_Interface* get_microenvironment() = 0;
 
 	/** @brief Create the core entity backing a new cell; the cell takes ownership. */
-	virtual CoreEntity* create_core_entity(Cell* pCell,
-		const CoreEntityParameters& parameters = CoreEntityParameters()) = 0;
+	virtual CoreEntity* create_core_entity() = 0;
 
 	/** @brief Return the implementation-owned list of all cells. */
 	virtual std::vector<Cell*>* get_all_cells() = 0;

@@ -280,7 +280,7 @@ void update_cell(PhysiCell::Cell* pCell, PhysiCell::Phenotype& phenotype, double
   double acetate_flux_bound = -1 * ( lac_Vmax * acetate_density) / (acetate_density + lac_Km);
   pCell->fba_model.setReactionLowerBound(acetate_flux_id, acetate_flux_bound);
 
-  std::cout << "Running FBA for cell: " << pCell->ID() << std::endl;
+  std::cout << "Running FBA for cell: " << pCell->ID << std::endl;
   pCell->fba_model.runFBA();
 
   if ( pCell->fba_model.getSolutionStatus() )

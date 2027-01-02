@@ -547,8 +547,6 @@ class Secretion
 	// pMicroenvironment
 	void sync_to_current_microenvironment( void ); // done 
 
-	void advance( Basic_Agent_Interface* pCell, Phenotype& phenotype , double dt ); 
-	
 	// use this to properly size the secretion parameters to the microenvironment 
 	void sync_to_microenvironment( Microenvironment_Interface* pNew_Microenvironment ); // done 
 

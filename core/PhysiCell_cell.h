@@ -181,6 +181,8 @@ class Cell : public CoreEntityPIMPL
 		
  public:
 	std::string type_name; 
+	int ID; // unique 
+	int index; // position in all_cells 
 	int type; 
 	std::vector<double> velocity; 
 	std::vector<double> previous_velocity; 
@@ -213,7 +215,6 @@ class Cell : public CoreEntityPIMPL
 	void die( void ); 
 	void step(double dt);
 	Cell();
-	explicit Cell(const CoreEntityParameters& core_parameters);
 	
 	virtual ~Cell(); 
 

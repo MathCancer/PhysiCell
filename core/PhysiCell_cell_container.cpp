@@ -359,8 +359,8 @@ void Cell_Container::remove_out_of_domain_cells( void )
 		for( int n=0; n < agents_in_outer_voxels[f].size(); n++ )
 		{
 			Cell* pDeleteMe = agents_in_outer_voxels[f][n]; 
-			int index = pDeleteMe->index(); 
-			(*all_cells)[ (*all_cells).size()-1 ]->index() = index;
+			int index = pDeleteMe->index; 
+			(*all_cells)[ (*all_cells).size()-1 ]->index = index;
 			(*all_cells)[index] = (*all_cells)[ (*all_cells).size()-1 ];
 			(*all_cells).pop_back();
 			delete pDeleteMe; 

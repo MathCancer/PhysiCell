@@ -55,8 +55,6 @@
 
 namespace BioFVM{
 
-class Microenvironment_Interface;
-
 class Basic_Agent_Interface
 {
 public:
@@ -71,16 +69,7 @@ public:
 	virtual void release_internalized_substrates( void ) = 0; 
 	virtual void set_internal_uptake_constants( double dt ) = 0; 
 
-	// Microenvironment registration and access
-	virtual void register_microenvironment( Microenvironment_Interface* ) = 0;
-	virtual Microenvironment_Interface* get_microenvironment_interface( void ) = 0;
-
-	// ID and type accessors
-	virtual int& ID() = 0;
-	virtual int& index() = 0;
-	
 	// Activity status
-	virtual bool is_active() = 0;
 	virtual void set_is_active(bool) = 0;
 	
 	// Getter methods for vector pointers
@@ -94,9 +83,6 @@ public:
 	
 	virtual ~Basic_Agent_Interface(){};
 	
-	// Secretion and uptake simulation
-	virtual void simulate_secretion_and_uptake( double dt ) = 0; 
-
 	// Voxel access
 	virtual int get_current_voxel_index( void ) = 0; 
 	

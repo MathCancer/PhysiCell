@@ -101,7 +101,7 @@ int write_test_report(std::vector<Cell*> all_cells, double timepoint)
     {
         phenotype_code=all_cells[i]->phenotype.cycle.current_phase().code;
         const double z = all_cells[i]->position().get(2);
-        outputFile<<i<<"\t"<<all_cells[i]->ID()<<"\t"<<all_cells[i]->position()[0]<<"\t" << all_cells[i]->position()[1] <<"\t"<< z <<"\t";
+        outputFile<<i<<"\t"<<all_cells[i]->ID<<"\t"<<all_cells[i]->position()[0]<<"\t" << all_cells[i]->position()[1] <<"\t"<< z <<"\t";
         outputFile<<all_cells[i]->phenotype.geometry.radius<<"\t"<<phenotype_code<< "\t"<< all_cells[i]->
         phenotype.cycle.data.elapsed_time_in_phase <<std::endl;
          
@@ -149,7 +149,7 @@ int main( int argc, char* argv[] )
 	dx=20; dy=20; dz=20;
 		
 	// create a microenvironment; 
-	BioFVM::Microenvironment microenvironment;
+	BioFVM::Microenvironment& microenvironment = BioFVM::microenvironment;
 	microenvironment.name="substrate scale";
 	// add a microenvironment for simulating substrates 	
 	microenvironment.set_density(0, "oxygen" , "mmHg" );
@@ -231,7 +231,6 @@ int main( int argc, char* argv[] )
 		for(int j=0;j<3;j++)
 			temp_position[j]= uniform_random()*1000+500;
 		Cell* pCell = create_cell();
-		pCell->register_microenvironment(&microenvironment);
 		pCell->assign_position(temp_position);
 		//pCell->advance_cell_current_phase=ki67_advanced_cycle_model_stochastic;
 		if(i<num_ki67_positive_pre)

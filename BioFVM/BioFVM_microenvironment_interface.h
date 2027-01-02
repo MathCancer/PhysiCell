@@ -53,7 +53,6 @@
 #include <vector>
 #include "BioFVM_agent_container.h"
 #include "BioFVM_mesh.h"
-#include "pugixml.hpp"
 
 namespace BioFVM{
 
@@ -169,9 +168,6 @@ public:
 
 	/** @brief Set the agent container */
 	virtual void set_agent_container(Agent_Container* container) = 0;
-
-	/** @brief Update voxel indices for all agents in parallel */
-	virtual void update_container() = 0;
 
 	// ========================================================================
 	// I/O

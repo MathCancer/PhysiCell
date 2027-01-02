@@ -178,7 +178,7 @@ int main( int argc, char* argv[] )
 	
 	
 	// create a microenvironment
-	BioFVM::Microenvironment microenvironment;
+	BioFVM::Microenvironment& microenvironment = BioFVM::microenvironment;
 	microenvironment.name="substrate scale";
 	// add a microenvironment for simulating substrates 	
 	// microenvironment.create_microenvironment( "substrate scale"); 
@@ -276,7 +276,6 @@ int main( int argc, char* argv[] )
 		if(cell_positions[i][0]>0)
 			continue;
 		pCell = create_cell();
-		pCell->register_microenvironment(&microenvironment);
 		pCell->assign_position(cell_positions[i]);
 		pCell->phenotype.cycle.data.current_phase_index = Q_index; 
 		if( pCell->phenotype.cycle.current_phase().entry_function )                      

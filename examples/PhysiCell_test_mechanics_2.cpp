@@ -154,7 +154,7 @@ int main( int argc, char* argv[] )
 	
 	
 	// create a microenvironment
-	BioFVM::Microenvironment microenvironment;
+	BioFVM::Microenvironment& microenvironment = BioFVM::microenvironment;
 	microenvironment.name="substrate scale";
 	// add a microenvironment for simulating substrates 	
 	microenvironment.set_density(0, "oxygen" , "mmHg" );
@@ -196,7 +196,6 @@ int main( int argc, char* argv[] )
 	for(int i=0;i<cell_positions.size();i++)
 	{
 		Cell* pCell = create_cell();
-		pCell->register_microenvironment(&microenvironment);
 		pCell->assign_position(tumor_center+ cell_positions[i]);
 		// pCell->functions.volume_update_function=empty_function;
 		// pCell->functions.update_phenotype=do_nothing;

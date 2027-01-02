@@ -787,7 +787,7 @@ void add_PhysiCell_cells_to_open_xml_pugi_v2( pugi::xml_document& xml_dom, std::
 		// fwrite( (char*) &( ID_temp ) , sizeof(double) , 1 , fp ); 
 
 		// name = "ID"; 
-		dTemp = (double) pCell->ID();
+		dTemp = (double) pCell->ID;
 		std::fwrite( &( dTemp ) , sizeof(double) , 1 , fp ); 
 		// name = "position";    NOTE very different syntax for writing vectors!
 		const std::vector<double> position = pCell->position(); // z is zero if it is not stored (2D)
@@ -969,7 +969,7 @@ void add_PhysiCell_cells_to_open_xml_pugi_v2( pugi::xml_document& xml_dom, std::
 		Cell* pTarget = pCell->phenotype.cell_interactions.pAttackTarget; 
 		int AttackID = -1; 
 		if( pTarget )
-		{ AttackID = pTarget->ID(); }
+		{ AttackID = pTarget->ID; }
 		dTemp = (double) AttackID; 
 		std::fwrite( &(dTemp) , sizeof(double) , 1 , fp ); 
  		// name = "attack_damage_rate"; 
@@ -1230,11 +1230,11 @@ void write_neighbor_graph( std::string filename )
 
 	for( int i=0 ; i < (*all_cells).size(); i++ )
 	{
-		buffer << (*all_cells)[i]->ID() << ": " ; 
+		buffer << (*all_cells)[i]->ID << ": " ; 
 		int size = (*all_cells)[i]->state.neighbors.size(); 
 		for( int j=0 ; j < size; j++ )
 		{
-			buffer << (*all_cells)[i]->state.neighbors[j]->ID(); 
+			buffer << (*all_cells)[i]->state.neighbors[j]->ID; 
 			if( j != size-1 )
 			{ buffer << ","; }
 		}
@@ -1257,11 +1257,11 @@ void write_attached_cells_graph( std::string filename )
 
 	for( int i=0 ; i < (*all_cells).size(); i++ )
 	{
-		buffer << (*all_cells)[i]->ID() << ": " ;
+		buffer << (*all_cells)[i]->ID << ": " ;
 		int size = (*all_cells)[i]->state.attached_cells.size(); 
 		for( int j=0 ; j < size; j++ )
 		{
-			buffer << (*all_cells)[i]->state.attached_cells[j]->ID();
+			buffer << (*all_cells)[i]->state.attached_cells[j]->ID;
 			if( j != size-1 )
 			{ buffer << ","; }
 		}
@@ -1283,11 +1283,11 @@ void write_spring_attached_cells_graph( std::string filename )
 
 	for( int i=0 ; i < (*all_cells).size(); i++ )
 	{
-		buffer << (*all_cells)[i]->ID() << ": " ; 
+		buffer << (*all_cells)[i]->ID << ": " ; 
 		int size = (*all_cells)[i]->state.spring_attachments.size();
 		for( int j=0 ; j < size; j++ )
 		{
-			buffer << (*all_cells)[i]->state.spring_attachments[j]->ID(); 
+			buffer << (*all_cells)[i]->state.spring_attachments[j]->ID; 
 			if( j != size-1 )
 			{ buffer << ","; }
 		}
@@ -1536,7 +1536,7 @@ int recreate_sim_state(std::string filename, Microenvironment_Interface& M,
             pCD = cell_definitions_by_type[cell_type];    // rwh: better?
             pCell = create_cell( *pCD );
 
-            pCell->ID() = cell_ID;
+            pCell->ID = cell_ID;
             pCell->type = cell_type;
             pCell->phenotype.volume.total = cell_vol;
 
@@ -2212,14 +2212,14 @@ int recreate_sim_state(std::string filename, Microenvironment_Interface& M,
         {
             for (auto* cell : *all_cells)   // loop over all cells
             {
-                if (cell->ID() == pair.second)
+                if (cell->ID == pair.second)
                 {
                     // restore all three records, not just the pointer: the spring
                     // is not serialised, so without this a resumed run starts with
                     // an attack that has no spring behind it
                     begin_attack( pair.first , cell );
                     if (debug_print)
-                    { std::cout << "    cell ID=" << (pair.first)->ID() << " attacking  cell ID=" << cell->ID() << std::endl; }
+                    { std::cout << "    cell ID=" << (pair.first)->ID << " attacking  cell ID=" << cell->ID << std::endl; }
                     break;
                 }
             }

@@ -70,6 +70,7 @@
 #include "PhysiCell_utilities.h"
 #include "PhysiCell_constants.h"
 #include "PhysiCell_rules.h"
+#include "../BioFVM/BioFVM_basic_agent.h"
 #include "../BioFVM/BioFVM_vector.h"
 #include "../core_interface/PhysiCell_core_implementation.h"
 
@@ -426,12 +427,13 @@ void Cell::advance_bundled_phenotype_functions( double dt_ )
 	return; 
 }
 
-Cell::Cell() : Cell(CoreEntityParameters())
-{}
-
-Cell::Cell(const CoreEntityParameters& core_parameters)
-	: CoreEntityPIMPL(CoreImplementation::get_instance()->create_core_entity(this, core_parameters))
+Cell::Cell()
+	: CoreEntityPIMPL(CoreImplementation::get_instance()->create_core_entity())
 {
+	// give the cell a unique ID 
+	ID = take_next_basic_agent_ID(); 
+	index = -1; // create_cell() sets it when adding the cell to all_cells 
+
 	// use the cell defaults; 
 	
 	type = cell_defaults.type; 
@@ -507,7 +509,7 @@ Cell::~Cell()
 			// alternative: copy last element to index position, then shrink vector by 1 at the end O(constant)
 
 			// move last item to index location  
-			(*all_cells)[ (*all_cells).size()-1 ]->index() = temp_index;
+			(*all_cells)[ (*all_cells).size()-1 ]->index = temp_index;
 			(*all_cells)[temp_index] = (*all_cells)[ (*all_cells).size()-1 ];
 			// shrink the vector
 			(*all_cells).pop_back();	
@@ -622,9 +624,6 @@ Cell* Cell::divide( )
 	for( double& amount : phenotype.molecular.internalized_total_substrates )
 	{ amount *= 0.5; }
 	
-	// The following is already performed by create_cell(). JULY 2017 ***
-	// child->register_microenvironment( get_microenvironment() );
-	
 	// randomly place the new agent close to me, accounting for orientation and 
 	// polarity (if assigned)
 		
@@ -666,7 +665,7 @@ Cell* Cell::divide( )
 		rand_vec = rand_vec- phenotype.geometry.polarity*(rand_vec[0]*state.orientation[0]+ 
 			rand_vec[1]*state.orientation[1]+rand_vec[2]*state.orientation[2])*state.orientation;	
 	}
-	if( get_microenvironment_interface()->simulate_2D() == true )  // ensure vec in XY plane
+	if( microenvironment_i()->simulate_2D() == true )  // ensure vec in XY plane
 	{ rand_vec[2] = 0.0; }
 	// make sure it is a unit vector
 	normalize( &rand_vec );
@@ -1160,15 +1159,8 @@ Cell* create_cell( Cell* (*custom_instantiate)())
 	}
 	
 	(*all_cells).push_back( pNew ); 
-	pNew->index() = (*all_cells).size()-1;
+	pNew->index = (*all_cells).size()-1;
 	
-	// new usability enhancements in May 2017 
-	
-	if( BioFVM::microenvironment_i() )
-	{
-		pNew->register_microenvironment( BioFVM::microenvironment_i() );
-	}
-
 	// All the phenotype and other data structures are already set 
 	// by virtue of the default Cell constructor. 
 	
@@ -1303,7 +1295,7 @@ void delete_cell( int index )
 	// alternative: copy last element to index position, then shrink vector by 1 at the end O(constant)
 
 	// move last item to index location  
-	(*all_cells)[ (*all_cells).size()-1 ]->index() = index;
+	(*all_cells)[ (*all_cells).size()-1 ]->index = index;
 	(*all_cells)[index] = (*all_cells)[ (*all_cells).size()-1 ];
 	// shrink the vector
 	(*all_cells).pop_back();	
@@ -1341,7 +1333,7 @@ void delete_cell_original( int index ) // before June 11, 2020
 	// alternative: copy last element to index position, then shrink vector by 1 at the end O(constant)
 
 	// move last item to index location  
-	(*all_cells)[ (*all_cells).size()-1 ]->index() = index;
+	(*all_cells)[ (*all_cells).size()-1 ]->index = index;
 	(*all_cells)[index] = (*all_cells)[ (*all_cells).size()-1 ];
 	// shrink the vector
 	(*all_cells).pop_back();	
@@ -1350,7 +1342,7 @@ void delete_cell_original( int index ) // before June 11, 2020
 
 void delete_cell( Cell* pDelete )
 {
-	delete_cell(pDelete->index());
+	delete_cell(pDelete->index);
 	return; 
 }
 

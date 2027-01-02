@@ -33,10 +33,8 @@ public:
 	CoreEntityPIMPL(const CoreEntityPIMPL&) = delete;
 	CoreEntityPIMPL& operator=(const CoreEntityPIMPL&) = delete;
 
+	/** @brief The wrapped entity. Lets an implementation access the entities it created. */
 	CoreEntity* get_core_entity()
-	{ return pImpl; }
-
-	const CoreEntity* get_core_entity() const
 	{ return pImpl; }
 
 	BioFVM::Vector_View position() override
@@ -55,21 +53,6 @@ public:
 
 	void set_internal_uptake_constants(double dt) override
 	{ pImpl->set_internal_uptake_constants(dt); }
-
-	void register_microenvironment(BioFVM::Microenvironment_Interface* a0) override
-	{ pImpl->register_microenvironment(a0); }
-
-	BioFVM::Microenvironment_Interface* get_microenvironment_interface() override
-	{ return pImpl->get_microenvironment_interface(); }
-
-	int& ID() override
-	{ return pImpl->ID(); }
-
-	int& index() override
-	{ return pImpl->index(); }
-
-	bool is_active() override
-	{ return pImpl->is_active(); }
 
 	void set_is_active(bool value) override
 	{ pImpl->set_is_active(value); }
@@ -94,9 +77,6 @@ public:
 
 	double* fraction_transferred_when_ingested() override
 	{ return pImpl->fraction_transferred_when_ingested(); }
-
-	void simulate_secretion_and_uptake(double dt) override
-	{ pImpl->simulate_secretion_and_uptake(dt); }
 
 	int get_current_voxel_index() override
 	{ return pImpl->get_current_voxel_index(); }

@@ -134,7 +134,7 @@ int main( int argc, char* argv[] )
 	dx=20; dy=20; dz=20;
 	
 	// create a microenvironment
-	BioFVM::Microenvironment microenvironment;
+	BioFVM::Microenvironment& microenvironment = BioFVM::microenvironment;
 	microenvironment.name="substrate scale";
 	// add a microenvironment for simulating substrates 	
 	microenvironment.set_density(0, "oxygen" , "mmHg" );
@@ -185,7 +185,6 @@ int main( int argc, char* argv[] )
 	point1[0]= a1; point1[1]= a1; point1[2]= a1; 
 	
 	Cell* pCell1 = create_cell();
-	pCell1->register_microenvironment(&microenvironment);
 	pCell1->assign_position(point1);
 	if(test_type[1]=='A' || test_type[1]=='a')
 	{

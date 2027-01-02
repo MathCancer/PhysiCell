@@ -156,7 +156,6 @@ class Microenvironment final : public Microenvironment_Interface
 	std::vector< std::vector<double> > supply_rates; 
 	std::vector< std::vector<double> > uptake_rates; 
 	void update_rates( void );
-	void update_container() override;
 	
 	Microenvironment(); 
 	Microenvironment(std::string name);
